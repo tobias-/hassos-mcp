@@ -214,7 +214,14 @@ class ExternalServices:
             ) from None
 
     async def unifi(
-        self, profile, operation, site_id="", device_id="", offset=0, limit=100
+        self,
+        profile,
+        operation,
+        site_id="",
+        device_id="",
+        offset=0,
+        limit=100,
+        client_id="",
     ):
         p = self.profile(profile, "unifi")
         if offset < 0 or not 1 <= limit <= 200:
@@ -233,12 +240,15 @@ class ExternalServices:
             elif operation == "device_statistics":
                 path += "/devices/" + name(device_id) + "/statistics/latest"
                 params = {}
+            elif operation == "client":
+                path += "/clients/" + name(client_id)
+                params = {}
             elif operation == "device":
                 path += "/devices/" + name(device_id)
                 params = {}
             else:
                 raise ValueError(
-                    "Select sites, devices, clients, device, or device_statistics."
+                    "Select sites, devices, clients, client, device, or device_statistics."
                 )
         result = redact(await self.request(profile, path, params=params), self.settings)
         return bounded(

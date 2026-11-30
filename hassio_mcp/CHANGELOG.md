@@ -1,3 +1,7 @@
+# 0.28.1
+
+- Complete scoped UniFi connected-client detail reads in addition to device statistics and client inventory.
+
 # 0.28.0
 
 - Add scoped external service configuration patches, private backups, reviewed restoration and separately approved reload/restart.

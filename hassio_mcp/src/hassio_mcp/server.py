@@ -160,16 +160,17 @@ def build_server(settings=None, ha=None):
     async def unifi_read(
         profile: str,
         operation: Literal[
-            "sites", "devices", "clients", "device", "device_statistics"
+            "sites", "devices", "clients", "client", "device", "device_statistics"
         ],
         site_id: str = "",
         device_id: str = "",
         offset: int = 0,
         limit: int = 100,
+        client_id: str = "",
     ) -> dict:
         """Read UniFi Network Integration API inventory and current AP/device/client metrics. Select a configured profile and allowlisted site. Follow backend pagination. Historical metrics require HA Recorder/Prometheus; no network changes."""
         return await services.unifi(
-            profile, operation, site_id, device_id, offset, limit
+            profile, operation, site_id, device_id, offset, limit, client_id
         )
 
     @mcp.tool(annotations=READ)

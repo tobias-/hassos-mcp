@@ -136,3 +136,19 @@ async def test_diagnostics_validates_membership_and_hides_secrets(services):
     ] == "<secret>"
     with pytest.raises(ValueError):
         await mgr.diagnostics("entry", "other")
+
+
+async def test_unifi_client_details_stay_within_allowed_site(services, monkeypatch):
+    calls = []
+
+    async def request(profile, path, params=None):
+        calls.append(path)
+        return {"id": "client-one", "type": "WIRELESS"}
+
+    monkeypatch.setattr(services, "request", request)
+    result = await services.unifi("net", "client", "site-one", client_id="client-one")
+    assert result["data"]["id"] == "client-one"
+    assert calls == ["/v1/sites/site-one/clients/client-one"]
+    with pytest.raises(ValueError):
+        await services.unifi("net", "client", "site-one", client_id="../other")
+    assert len(calls) == 1
