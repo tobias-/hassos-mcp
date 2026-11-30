@@ -64,6 +64,39 @@ async def check_images(images, directory):
             assert initialized.serverInfo.version == expected_version
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             for name in (
+                "external_services",
+                "inspect_integration",
+                "integration_diagnostics",
+                "unifi_read",
+                "wled_read",
+                "prometheus_query",
+                "prometheus_inspect",
+                "snmp_targets",
+                "snmp_read",
+                "camera_snapshot",
+                "frigate_cameras",
+                "frigate_history",
+                "frigate_sample_frames",
+                "frigate_event_snapshot",
+                "template_helpers",
+                "list_dashboards",
+                "get_dashboard",
+                "service_config_resources",
+                "read_service_config",
+            ):
+                assert tools[name].annotations.readOnlyHint is True
+            for name in (
+                "apply_template_helper",
+                "apply_dashboard_card",
+                "apply_service_config",
+                "apply_service_reload",
+            ):
+                assert tools[name].annotations.destructiveHint is True
+                result = await session.call_tool(
+                    name, {"proposal_id": "fake", "approved_digest": "fake"}
+                )
+                assert result.isError
+            for name in (
                 "zha_logs",
                 "zha_capture_status",
                 "postgres_query",

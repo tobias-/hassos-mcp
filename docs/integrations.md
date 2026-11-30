@@ -61,3 +61,56 @@ These use the HA API and existing `allow_management_writes` switch, not a config
 Use `list_dashboards`, `get_dashboard`, then `propose_dashboard_card` with view/card indices (and section index for sections views). Only the chosen card list is edited; unrelated layout is preserved. `url_path: null` selects Overview. YAML dashboards use the existing YAML editor; auto-generated dashboards must first be taken under manual control in HA because their client-generated layout cannot safely be reconstructed here. Card shape/credentials are checked, but custom frontend rendering cannot be validated by MCP.
 
 Original values/configuration are retained privately with proposals in `management_changes.sqlite3`. `propose_dashboard_restore` prepares a separately accepted restoration. HA does not offer transactional compare-and-swap for these operations: snapshots/identities/dependencies are checked immediately before submission, but avoid simultaneous UI edits. Inspect `management_change_status` and current HA state after an uncertain response; never blindly repeat. [Template helpers](https://www.home-assistant.io/integrations/template/) · [Dashboard editing](https://www.home-assistant.io/dashboards/).
+
+## Controlled service configuration
+
+Configuration reads and proposal creation work with writes off. For each target, explicitly set `allow_writes: true` only after configuring **ask every time** for `apply_service_config` and `apply_service_reload` in ChatGPT. The global `allow_management_writes` switch must also be enabled. A human must approve the exact diff and effects of every write, restore, reload or restart. Proposal digests bind parameters but cannot prove a human clicked acceptance; the client confirmation setting is the human boundary.
+
+Use `service_config_resources`, `read_service_config`, `propose_service_config` and `apply_service_config`. Patches use explicit JSON Pointer paths and `add`, `replace` or `remove`, for example:
+
+```json
+[{"op":"replace","path":"/scrape_configs/0/static_configs/0/targets","value":["exporter:9100"]}]
+```
+
+Only configured resource fields/subtrees can be edited. Known credentials are redacted in reads, diffs and public proposal status; they are preserved server-side and cannot be supplied or edited through patches. Full originals/candidates are stored privately in the management SQLite database, including any existing credentials, so protect `/data/state` and backups. `propose_service_config_restore` creates a new proposal; restoration never happens automatically after an uncertain result. Native service consumers outside HA cannot be fully enumerated. Optional `ha_entry_id` on a profile includes HA's dependency index in review/rechecks; otherwise proposals explicitly state this coverage gap. Scope/target, snapshots and known dependencies are rechecked before writes. Avoid concurrent edits because services lack a common compare-and-swap API.
+
+### Mounted configuration files
+
+Profiles can list exact existing files under `resources`. Mount the same **directory** used by the target service, rather than a single file: atomic rename must be visible to both containers. Compose can use a dedicated `/service-configs` mount; on HAOS the app has access to `/share` for explicitly scoped files. Other add-ons' private `/data` directories are not automatically accessible. Existing HA YAML management remains the preferred path for HA's `mqtt_statestream`, MQTT and SNMP integration configuration because it also runs HA's configuration check. Its `config_files` allowlist still applies.
+
+```json
+{
+  "name":"metrics", "kind":"prometheus", "url":"http://prometheus:9090",
+  "allow_writes":false, "reload":"prometheus",
+  "resources":{
+    "main":{"file":"/share/mcp-config/prometheus.yml","format":"prometheus",
+      "allowed_fields":["/global/scrape_interval","/scrape_configs"]}
+  }
+}
+```
+
+YAML comments/quotes are retained where supported by the YAML round-trip parser. JSON uses normalized formatting. Files must be regular, non-hardlinked, non-symlinked, bounded UTF-8 files; tools cannot browse directories or choose arbitrary paths. File mode/owner are preserved, writes are atomic, and originals are privately retained. Formats: `yaml`, `json`, `prometheus`, `mosquitto`. Optional inline JSON `schema` supplies stronger structural validation; remote schema references are forbidden.
+
+Prometheus files additionally run bundled **promtool 3.16.0 `check config --syntax-only`** before proposing and applying. Referenced files, rules, certificates and runtime reachability are deliberately not inspected by that check. The target server may run a different version; verify compatibility before reload. Generic YAML/JSON use parser/optional-schema validation, not a complete native service validation. No arbitrary command execution is provided.
+
+Mosquitto files use a `{"lines":[...]}` inspection model to preserve directive order/comments. Allowlist `/lines` and individual permitted `allowed_directives`, for example `listener`, `persistence`, `log_type`, `connection`, `address`, `topic`. Patches change explicit line indices; unknown/credential directives cannot be added or modified. Validation covers scope and line structure, not full broker semantics; run the broker's own configuration checks before restarting. Never place password databases/secret files in the resource list. [Mosquitto configuration reference](https://mosquitto.org/man/mosquitto-conf-5.html).
+
+For SNMP monitoring configuration, use the existing HA YAML editor, a scoped Prometheus/snmp-exporter YAML file, or an allowlisted external YAML/JSON resource. This does not add SNMP SET. MQTT broker configuration is managed through mounted files; this does not grant arbitrary MQTT publish access.
+
+### WLED and UniFi API configuration
+
+WLED supports partial `/json/cfg` writes:
+
+```json
+{"name":"led","kind":"wled","url":"http://192.168.1.50","allow_writes":false,
+ "resources":{"config":{"path":"/json/cfg","allowed_fields":["/id/name"],
+ "schema":{"type":"object"}}}}
+```
+
+Use `wled_read(operation="config")` to inspect field names supported by your firmware. The resource allowlist is configured locally. Only explicit existing object-field replacements are sent; unrelated or masked credentials are not written back. Firmware changes can immediately alter hardware/network operation, so every apply requires human acceptance.
+
+UniFi resources use an explicitly configured fixed `/v1/sites/SITE_ID/.../RESOURCE_ID` path in an allowlisted site, `method: "PUT"` or `"PATCH"`, and `allowed_fields`. Choose a supported configuration endpoint from your controller's [Integration API documentation](https://developer.ui.com/network). No generic action/delete endpoints are exposed by this configuration workflow. PUT sends the reviewed complete object and is refused when credentials are present or masked; PATCH sends only replacements and must be supported by that endpoint. Add the endpoint's inline JSON schema for native field/type constraints. Server-side validation and readback are required; unsupported firmware/API schemas fail rather than silently selecting a different operation.
+
+### Reloads and restarts
+
+File writes do not activate new settings. `propose_service_reload` / `apply_service_reload` require a **separate human acceptance** and bind the current allowlisted file hashes. Set profile `reload: "prometheus"` for `POST /-/reload` (requires Prometheus `--web.enable-lifecycle`), or `reload: {"ha_addon":"EXACT_ADDON_SLUG"}` for a specific HAOS app restart. The latter uses HA's registered `hassio.app_restart` service and existing HA permissions. Arbitrary external containers require their own administrative restart mechanism; MCP is not granted a Docker socket or shell. Reload acknowledgement is not proof of asynchronous completion; inspect runtime health. [Prometheus management API](https://prometheus.io/docs/prometheus/latest/management_api/).

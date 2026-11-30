@@ -215,3 +215,21 @@ Use `postgres_query` and `postgres_inspect` for scoped historical data and metad
 ### Zigbee diagnostics
 
 Read bounded redacted ZHA/zigpy logs, optionally filtered by IEEE, and request temporary debug captures with explicitly accepted restoration levels. All logging changes require human confirmation; no destructive Zigbee commands are added. See [setup, approval and cleanup limitations](docs/zigbee-diagnostics.md).
+
+### Integration access and reviewed configuration
+
+Version 0.28 adds the remaining suggestion-box capabilities. See [connection profiles, credential locations and configuration examples](docs/integrations.md).
+
+| Capability | Entry points |
+| --- | --- |
+| UI template sensors and dashboard cards | `template_helpers`, `propose_template_helper`, `propose_dashboard_card` |
+| Current camera pixels | `camera_snapshot` |
+| Historical Frigate images | `frigate_history`, `frigate_sample_frames`, `frigate_event_snapshot` |
+| Integration/UniFi diagnostics | `inspect_integration`, `integration_diagnostics`, `unifi_read` |
+| WLED state/configuration reads | `wled_read` |
+| Prometheus metrics/history | `prometheus_query`, `prometheus_inspect` |
+| Scoped SNMP monitoring | `snmp_targets`, `snmp_read` |
+| External configuration/restore/reload | `service_config_resources`, `propose_service_config`, `propose_service_config_restore`, `propose_service_reload` |
+| ESPHome/Bluetooth status without a builder | `esphome_get_status` HA fallback |
+
+External targets, cameras, OIDs, files and editable fields are explicitly configured by an administrator. Every configuration apply/restore/reload requires human acceptance. Read-only adapters do not grant generic network, filesystem or shell access. Availability varies with service API versions, permissions and stored history; tools report these limits.

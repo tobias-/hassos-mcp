@@ -14,7 +14,7 @@ from .discovery import discover
 from .privacy import SENSITIVE
 
 SECRET_KEY = re.compile(
-    r"password|passwd|passphrase|token|secret|authorization|cookie|credential|psk|^(?:pwd|pass|key|api_key|auth_key|priv_key|community)$",
+    r"password|passwd|passphrase|token|secret|authorization|cookie|credential|psk|private[_-]?key|auth[_-]?key|priv[_-]?key|api[_-]?key|^(?:pwd|pass|key|api_key|auth_key|priv_key|community)$",
     re.I,
 )
 KINDS = {"unifi", "wled", "prometheus", "frigate", "snmp", "mqtt", "files"}
@@ -68,7 +68,9 @@ def redact(value, settings):
             for secret in secrets:
                 item = item.replace(secret, "<secret>")
             item = re.sub(r"(?i)(Bearer\s+)\S+", r"\1<secret>", item)
-            item = re.sub(r"(https?://)[^/\s@:]+:[^/\s@]+@", r"\1<secret>@", item)
+            item = re.sub(
+                r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@:]+:[^/\s@]+@", r"\1<secret>@", item
+            )
             item = re.sub(
                 r"(?i)([?&](?:token|access_token|api_key|password)=)[^&\s]+",
                 r"\1<secret>",
@@ -92,6 +94,8 @@ class ExternalServices:
         for row in rows:
             if not isinstance(row, dict) or row.get("kind") not in KINDS:
                 raise ValueError("Invalid external service profile kind.")
+            if "allow_writes" in row and not isinstance(row["allow_writes"], bool):
+                raise ValueError("allow_writes must be a JSON boolean.")
             key = name(row.get("name"))
             if key in seen:
                 raise ValueError("External service profile names must be unique.")

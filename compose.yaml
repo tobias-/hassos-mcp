@@ -13,6 +13,8 @@ services:
       # - /absolute/path/to/ha-config:/homeassistant:ro
       # Or mount only ESPHome configs and set ESPHOME_CONFIG_DIR=/esphome-config:
       # - /absolute/path/to/esphome:/esphome-config:ro
+      # Optional external service configs: mount directories so atomic rename reaches the service.
+      # - /absolute/path/to/service-configs:/service-configs:rw
       # Optional HTTPS client certificates:
       # - ./secrets:/run/secrets:ro
     read_only: true

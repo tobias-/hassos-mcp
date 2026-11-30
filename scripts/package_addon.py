@@ -19,6 +19,8 @@ def source_files():
         "README.md",
         "DOCS.md",
         "CHANGELOG.md",
+        "licenses/prometheus-LICENSE",
+        "licenses/prometheus-NOTICE",
     )
     return (
         [SOURCE / name for name in names]

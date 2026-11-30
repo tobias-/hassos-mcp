@@ -1,6 +1,9 @@
+FROM prom/prometheus:v3.16.0 AS prometheus-tools
 FROM ghcr.io/openai/tunnel-client:v0.0.19 AS tunnel
 FROM python:3.12-slim AS runtime
 COPY --from=tunnel /usr/bin/tunnel-client /usr/local/bin/tunnel-client
+COPY --from=prometheus-tools /bin/promtool /usr/local/bin/promtool
+COPY licenses /usr/share/licenses/hassio-mcp
 WORKDIR /app
 COPY requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock

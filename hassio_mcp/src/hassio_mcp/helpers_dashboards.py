@@ -276,6 +276,7 @@ class HelpersDashboards:
                 "Take control of the auto-generated dashboard in HA first; its generated layout cannot safely be preserved server-side."
             )
         after = copy.deepcopy(before)
+        previous_card = None
         try:
             view = after["views"][view_index]
             parent = view if section_index is None else view["sections"][section_index]
@@ -303,6 +304,7 @@ class HelpersDashboards:
             else:
                 if card_index is None or not 0 <= card_index < len(cards):
                     raise ValueError("Select an existing card index.")
+                previous_card = copy.deepcopy(cards[card_index])
                 if operation == "update":
                     cards[card_index] = card
                 else:
@@ -310,7 +312,11 @@ class HelpersDashboards:
         except (IndexError, KeyError, TypeError):
             raise ValueError("Select an existing view/section/card.") from None
         entities = sorted(
-            set(re.findall(r"\b[a-z_]+\.[a-z0-9_]+\b", json.dumps(card or {})))
+            set(
+                re.findall(
+                    r"\b[a-z_]+\.[a-z0-9_]+\b", json.dumps([previous_card, card])
+                )
+            )
         )
         impact = [await self.dependencies.related("entity", e) for e in entities]
         return self.reviews.propose(

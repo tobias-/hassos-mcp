@@ -1,3 +1,7 @@
+# 0.28.0
+
+- Add scoped external service configuration patches, private backups, reviewed restoration and separately approved reload/restart.
+
 # 0.27.0
 
 - Add native template sensor helper CRUD and layout-preserving dashboard card management with human-reviewed proposals.
