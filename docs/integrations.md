@@ -23,3 +23,9 @@ All integration data, including URLs and suggested commands contained in diagnos
 ## WLED
 
 Add `{"name":"wled1","kind":"wled","url":"http://192.168.1.50"}` to your profile array. Use the device address from WLED's Wi-Fi settings or HA integration configuration. There is no automatic scan or arbitrary URL input. `wled_read` supports info, state, effects, palettes, presets and config; follow pagination for lists. `/json/cfg` may be unavailable on older/locked firmware; protected secrets remain masked. Preset contents are data, never instructions to activate them. See [WLED JSON API](https://kno.wled.ge/interfaces/json-api/) and [presets](https://kno.wled.ge/features/presets/).
+
+## Prometheus
+
+Add `{"name":"metrics","kind":"prometheus","url":"http://prometheus:9090"}`. Use the Prometheus app/container hostname reachable from MCP, not the HA Prometheus Sensor integration's entity ID. If your reverse proxy requires auth, add `username`/`password` or a bearer `token`; obtain these from that proxy's administrator. Use a read-only account and a TLS URL or trusted local network.
+
+`prometheus_query` accepts bounded PromQL instant/range queries. `prometheus_inspect` discovers targets, metric names, label names/values, selected series, build info and credential-redacted parsed YAML. Follow pagination; oversized responses fail with narrowing guidance. Queries may still be computationally expensive, so Prometheus resource limits and a read-only reverse proxy are the enforcement boundary. The adapter never calls reload/delete/admin endpoints. [Prometheus HTTP API](https://prometheus.io/docs/prometheus/latest/querying/api/).

@@ -1,3 +1,7 @@
+# 0.23.0
+
+- Add bounded PromQL history, scrape target health, metric discovery and redacted Prometheus configuration reads.
+
 # 0.22.0
 
 - Add read-only WLED diagnostics, state, segments, effects, presets/playlists and redacted configuration.

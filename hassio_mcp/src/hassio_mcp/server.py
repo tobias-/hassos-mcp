@@ -22,6 +22,7 @@ from .ha import HomeAssistant, entity, time_range
 from .influx import Influx
 from .integrations import ExternalServices, Integrations
 from .postgres import Postgres
+from .prometheus import Prometheus
 from .resources import Resources
 from .review import ReviewStore
 from .suggestions import Suggestions
@@ -68,6 +69,7 @@ def build_server(settings=None, ha=None):
     diagnostics = Diagnostics(settings, ha, reviews)
     services = ExternalServices(settings)
     integrations = Integrations(settings, ha, services)
+    prometheus = Prometheus(services)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -165,6 +167,36 @@ def build_server(settings=None, ha=None):
     ) -> dict:
         """Read WLED firmware/LED/power diagnostics, segments, effects, palettes, presets/playlists and redacted configuration from a configured profile. Paginate effects/palettes/presets. Never executes WLED's mutating HTTP GET API or activates presets."""
         return await read_wled(services, profile, operation, offset, limit)
+
+    @mcp.tool(annotations=READ)
+    async def prometheus_query(
+        profile: str,
+        query: str,
+        start: str = "",
+        end: str = "",
+        step_seconds: int = 60,
+        limit: int = 100,
+    ) -> dict:
+        """Read bounded instant or historical PromQL. Range requires timezone-aware start/end within 31 days; max 10000 steps/series, 1000 series, 15-second query timeout and 256 KiB output. No administrative API."""
+        return await prometheus.query(profile, query, start, end, step_seconds, limit)
+
+    @mcp.tool(annotations=READ)
+    async def prometheus_inspect(
+        profile: str,
+        operation: Literal[
+            "targets", "metrics", "labels", "label_values", "series", "config", "build"
+        ],
+        selector: str = "",
+        label: str = "",
+        start: str = "",
+        end: str = "",
+        offset: int = 0,
+        limit: int = 100,
+    ) -> dict:
+        """Discover Prometheus scrape target health, metric names/labels, bounded series and redacted non-secret configuration. Series requires selector/start/end. Paginate lists and target groups. Never reloads or changes Prometheus."""
+        return await prometheus.inspect(
+            profile, operation, selector, label, start, end, offset, limit
+        )
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:
