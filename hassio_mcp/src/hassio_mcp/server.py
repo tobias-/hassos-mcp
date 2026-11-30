@@ -25,6 +25,7 @@ from .postgres import Postgres
 from .prometheus import Prometheus
 from .resources import Resources
 from .review import ReviewStore
+from .snmp import SNMP
 from .suggestions import Suggestions
 from .wled import read_wled
 
@@ -70,6 +71,7 @@ def build_server(settings=None, ha=None):
     services = ExternalServices(settings)
     integrations = Integrations(settings, ha, services)
     prometheus = Prometheus(services)
+    snmp = SNMP(services)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -197,6 +199,21 @@ def build_server(settings=None, ha=None):
         return await prometheus.inspect(
             profile, operation, selector, label, start, end, offset, limit
         )
+
+    @mcp.tool(annotations=READ)
+    def snmp_targets() -> dict:
+        """Discover locally configured SNMP devices by profile name, supported security version and allowlisted OID subtrees. Never reveals credentials or scans the network."""
+        return snmp.targets()
+
+    @mcp.tool(annotations=READ)
+    async def snmp_read(
+        profile: str,
+        operation: Literal["get", "getnext", "getbulk", "walk"],
+        oids: list[str],
+        limit: int = 100,
+    ) -> dict:
+        """Read numeric OIDs from one configured SNMP v2c/v3 device. Scope, row/byte/time limits enforced; no SET. Typical allowed subtrees cover uptime, interface counters/errors/link state, CPU/memory. Current samples only; use Recorder/Prometheus for history."""
+        return await snmp.read(profile, operation, oids, limit)
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:

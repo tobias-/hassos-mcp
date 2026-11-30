@@ -29,3 +29,15 @@ Add `{"name":"wled1","kind":"wled","url":"http://192.168.1.50"}` to your profile
 Add `{"name":"metrics","kind":"prometheus","url":"http://prometheus:9090"}`. Use the Prometheus app/container hostname reachable from MCP, not the HA Prometheus Sensor integration's entity ID. If your reverse proxy requires auth, add `username`/`password` or a bearer `token`; obtain these from that proxy's administrator. Use a read-only account and a TLS URL or trusted local network.
 
 `prometheus_query` accepts bounded PromQL instant/range queries. `prometheus_inspect` discovers targets, metric names, label names/values, selected series, build info and credential-redacted parsed YAML. Follow pagination; oversized responses fail with narrowing guidance. Queries may still be computationally expensive, so Prometheus resource limits and a read-only reverse proxy are the enforcement boundary. The adapter never calls reload/delete/admin endpoints. [Prometheus HTTP API](https://prometheus.io/docs/prometheus/latest/querying/api/).
+
+## SNMP
+
+Configure SNMP on the device/controller with a read-only view restricted to the required OIDs. Prefer SNMPv3 authPriv:
+
+```json
+{"name":"switch","kind":"snmp","host":"192.168.1.2","version":"3","username":"mcp","auth_key":"LOCAL_AUTH_PASSPHRASE","priv_key":"LOCAL_PRIV_PASSPHRASE","oids":["1.3.6.1.2.1.1.3","1.3.6.1.2.1.2","1.3.6.1.2.1.31"]}
+```
+
+The adapter uses SHA-256 authentication and AES-128 privacy; configure matching algorithms on the device. Optional `port` defaults to 161; `context` defaults to empty. For legacy v2c use `"version":"2c","community":"READ_ONLY_COMMUNITY"` instead of the v3 fields; v2c has no encryption, so use only on a trusted network. Keys/community strings remain server-side.
+
+`snmp_targets` exposes allowed subtrees. Numeric OIDs only: examples above cover uptime, interface status/errors/discards and high-capacity counters. CPU/memory OIDs vary by device; explicitly add those subtrees from vendor MIB documentation. GETNEXT/BULK may receive an out-of-scope successor, which is withheld; device-side views prevent reading it at source. WALK is bounded to one requested subtree, 1000 rows, 20 seconds and output limits. There is no SET. Counter rates and history must come from existing Recorder, InfluxDB or Prometheus storage; this tool does not start a background collector. [PySNMP documentation](https://docs.lextudio.com/pysnmp/v7.1/).

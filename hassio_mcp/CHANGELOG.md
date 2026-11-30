@@ -1,3 +1,7 @@
+# 0.24.0
+
+- Add allowlisted SNMP v2c/v3 GET, GETNEXT, GETBULK and bounded WALK without SET.
+
 # 0.23.0
 
 - Add bounded PromQL history, scrape target health, metric discovery and redacted Prometheus configuration reads.
