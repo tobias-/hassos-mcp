@@ -1,3 +1,7 @@
+# 0.27.0
+
+- Add native template sensor helper CRUD and layout-preserving dashboard card management with human-reviewed proposals.
+
 # 0.26.0
 
 - Add allowlisted Frigate recording/event history and timestamped historical frame sampling.

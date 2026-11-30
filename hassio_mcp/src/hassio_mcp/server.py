@@ -21,8 +21,9 @@ from .esphome_firmware import ESPHomeFirmware
 from .esphome_runtime import ESPHomeRuntime
 from .frigate import Frigate
 from .ha import HomeAssistant, entity, time_range
+from .helpers_dashboards import HelpersDashboards
 from .influx import Influx
-from .integrations import ExternalServices, Integrations
+from .integrations import ExternalServices, Integrations, redact
 from .postgres import Postgres
 from .prometheus import Prometheus
 from .resources import Resources
@@ -76,6 +77,7 @@ def build_server(settings=None, ha=None):
     snmp = SNMP(services)
     cameras = Cameras(settings, ha)
     frigate = Frigate(services)
+    ui_management = HelpersDashboards(settings, ha, reviews)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -260,6 +262,67 @@ def build_server(settings=None, ha=None):
     ):
         """Read a retained event snapshot after checking the event belongs to the explicitly selected, allowlisted camera. Returns MCP image content, never a credential-bearing URL."""
         return await frigate.event_snapshot(profile, camera, event_id, max_edge)
+
+    @mcp.tool(annotations=READ)
+    async def template_helpers(offset: int = 0, limit: int = 100) -> dict:
+        """Discover native UI template helpers through HA integration metadata. YAML template entities remain accessible through existing entity/config tools."""
+        return await ui_management.helpers(offset, limit)
+
+    @mcp.tool(annotations=PROPOSE)
+    async def inspect_template_helper(entry_id: str) -> dict:
+        """Inspect a UI template sensor's current options by opening and discarding an HA options draft. Never submits configuration. Returns credential-redacted values; placeholders are not valid replacement content."""
+        return redact(await ui_management.helper(entry_id), settings)
+
+    @mcp.tool(annotations=PROPOSE)
+    async def propose_template_helper(
+        operation: Literal["create", "update", "delete"],
+        config: dict | None = None,
+        entry_id: str = "",
+    ) -> dict:
+        """Propose native template sensor CRUD with exact options, template validation, original snapshot and dependency impact. Config includes name/state and optional unit_of_measurement/device_class/state_class/device_id/additional_options.availability. HUMAN must accept exact diff before apply; no helper config is saved by this tool."""
+        return await ui_management.propose_helper(operation, config, entry_id)
+
+    @mcp.tool(annotations=WRITE)
+    async def apply_template_helper(proposal_id: str, approved_digest: str) -> dict:
+        """WRITE: Require explicit HUMAN acceptance and client confirmation EVERY call for this exact template helper proposal. Rechecks current options/identity/dependencies; expires and consumes approval. Changes reload the helper and can affect automations. Never automatically retry uncertain results."""
+        return await ui_management.apply_helper(proposal_id, approved_digest)
+
+    @mcp.tool(annotations=READ)
+    async def list_dashboards() -> dict:
+        """Discover HA dashboard metadata. Default Overview uses url_path=null. No UI or configuration changes."""
+        return await ui_management.dashboards()
+
+    @mcp.tool(annotations=READ)
+    async def get_dashboard(url_path: str | None = None) -> dict:
+        """Read a dashboard's layout with credential redaction. Default Overview uses null. Do not write placeholders back; auto-generated layouts cannot be safely edited until taken under manual control in HA."""
+        return {
+            "config": redact(await ui_management.dashboard(url_path), settings),
+            "redacted": True,
+        }
+
+    @mcp.tool(annotations=PROPOSE)
+    async def propose_dashboard_card(
+        operation: Literal["add", "update", "delete"],
+        view_index: int,
+        url_path: str | None = None,
+        section_index: int | None = None,
+        card_index: int | None = None,
+        card: dict | None = None,
+    ) -> dict:
+        """Propose a card addition/edit/deletion preserving all other views, sections and cards. Select explicit indices; omitted card_index appends for add. Shows full diff, dependencies and backup. Requires HUMAN acceptance; never saves here."""
+        return await ui_management.propose_card(
+            url_path, operation, view_index, section_index, card_index, card
+        )
+
+    @mcp.tool(annotations=WRITE)
+    async def apply_dashboard_card(proposal_id: str, approved_digest: str) -> dict:
+        """WRITE: Require explicit HUMAN acceptance and client confirmation EVERY call for this exact dashboard diff. Rechecks snapshot/dependencies before saving and verifies readback. Avoid concurrent UI editing; no blind retries or implicit rollback."""
+        return await ui_management.apply_card(proposal_id, approved_digest)
+
+    @mcp.tool(annotations=PROPOSE)
+    async def propose_dashboard_restore(proposal_id: str) -> dict:
+        """Prepare a fresh proposal restoring a dashboard backup. Show its full diff and obtain human acceptance before apply_dashboard_card; later edits may be replaced."""
+        return await ui_management.propose_dashboard_restore(proposal_id)
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:
