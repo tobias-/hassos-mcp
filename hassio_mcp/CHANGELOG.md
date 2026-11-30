@@ -1,3 +1,7 @@
+# 0.20.0
+
+- Add scoped external service profiles, integration diagnostics and read-only UniFi Network data.
+
 # 0.19.0
 
 - Add bounded, redacted ZHA/zigpy logs and human-approved temporary debug captures with durable deadlines and explicit restoration maps.

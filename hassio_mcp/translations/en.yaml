@@ -133,6 +133,12 @@ configuration:
       Token. Grant Read for your Home Assistant bucket, then copy the token here. Leave the v1 username and password
       blank. Grant bucket Read access; this app does not need Write access. Setup links: open Web UI or the Documentation
       tab. https://docs.influxdata.com/influxdb/v2/admin/tokens/create-token/'
+  external_services:
+    name: External service profiles (private JSON)
+    description: 'A JSON array of named profiles for UniFi, WLED, Prometheus, Frigate, SNMP and scoped configuration
+      files. Create least-privilege credentials in each service and keep writes off until human confirmation is
+      configured. See the setup link for exact schemas and credential locations. Default: [] Setup links: open Web
+      UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md'
   allow_zha_debug:
     name: Allow temporary Zigbee debug logging
     description: 'Keep off until zha_apply_debug and zha_apply_restore ask every time in ChatGPT. A human must verify

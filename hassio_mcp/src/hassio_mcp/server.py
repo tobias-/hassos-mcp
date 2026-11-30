@@ -20,6 +20,7 @@ from .esphome_firmware import ESPHomeFirmware
 from .esphome_runtime import ESPHomeRuntime
 from .ha import HomeAssistant, entity, time_range
 from .influx import Influx
+from .integrations import ExternalServices, Integrations
 from .postgres import Postgres
 from .resources import Resources
 from .review import ReviewStore
@@ -64,6 +65,8 @@ def build_server(settings=None, ha=None):
     reviews = ReviewStore(settings)
     postgres = Postgres(settings, reviews)
     diagnostics = Diagnostics(settings, ha, reviews)
+    services = ExternalServices(settings)
+    integrations = Integrations(settings, ha, services)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -120,6 +123,37 @@ def build_server(settings=None, ha=None):
     # FastMCP 1.30 does not expose a version constructor argument. Set the
     # underlying server's version so initialize reports our release, not the SDK.
     mcp._mcp_server.version = PLUGIN_VERSION
+
+    @mcp.tool(annotations=READ)
+    def external_services() -> dict:
+        """Discover locally configured integration adapters and capabilities without revealing connection credentials. No arbitrary URLs, shell, or device discovery scans."""
+        return services.inventory()
+
+    @mcp.tool(annotations=READ)
+    async def inspect_integration(entry_id: str) -> dict:
+        """Inspect a discovered HA integration entry, load state and related entities. Registration is not connectivity. Does not return config-entry credentials."""
+        return await integrations.inspect(entry_id)
+
+    @mcp.tool(annotations=READ)
+    async def integration_diagnostics(entry_id: str, device_id: str = "") -> dict:
+        """Read bounded integration-provided diagnostics, with credential redaction. Optional device must belong to the entry. Availability depends on integration support/admin permissions; no configuration writes."""
+        return await integrations.diagnostics(entry_id, device_id)
+
+    @mcp.tool(annotations=READ)
+    async def unifi_read(
+        profile: str,
+        operation: Literal[
+            "sites", "devices", "clients", "device", "device_statistics"
+        ],
+        site_id: str = "",
+        device_id: str = "",
+        offset: int = 0,
+        limit: int = 100,
+    ) -> dict:
+        """Read UniFi Network Integration API inventory and current AP/device/client metrics. Select a configured profile and allowlisted site. Follow backend pagination. Historical metrics require HA Recorder/Prometheus; no network changes."""
+        return await services.unifi(
+            profile, operation, site_id, device_id, offset, limit
+        )
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:

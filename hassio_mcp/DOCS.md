@@ -244,6 +244,20 @@ Grant bucket Read access; this app does not need Write access.
 
 [Create a scoped InfluxDB API token](https://docs.influxdata.com/influxdb/v2/admin/tokens/create-token/)
 
+## External integration access
+
+Connect dedicated read-only service accounts. URLs and credentials are configured here, never supplied by tools.
+
+### External service profiles (private JSON)
+
+Configuration field: `external_services`
+
+A JSON array of named profiles for UniFi, WLED, Prometheus, Frigate, SNMP and scoped configuration files. Create least-privilege credentials in each service and keep writes off until human confirmation is configured. See the setup link for exact schemas and credential locations.
+
+Default: []
+
+[Service setup and examples](https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md)
+
 ## Zigbee diagnostics
 
 Read-only logs work without enabling changes. Temporary debug logging requires a human-approved restoration plan.

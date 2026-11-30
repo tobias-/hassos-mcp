@@ -9,7 +9,7 @@ SENSITIVE = re.compile(
 )
 
 
-def ensure_no_credentials(value, settings):
+def known_credentials(settings):
     known = [
         item
         for item in (
@@ -25,6 +25,32 @@ def ensure_no_credentials(value, settings):
         )
         if item and len(item) >= 8
     ]
+
+    def collect(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if (
+                    re.search(
+                        r"password|token|secret|community|auth_key|priv_key",
+                        str(key),
+                        re.I,
+                    )
+                    and isinstance(child, str)
+                    and child
+                ):
+                    known.append(child)
+                else:
+                    collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    collect(settings.external_services)
+    return known
+
+
+def ensure_no_credentials(value, settings):
+    known = known_credentials(settings)
     budget = [20000]
 
     def walk(item, depth=0):

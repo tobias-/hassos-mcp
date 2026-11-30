@@ -352,6 +352,30 @@ GROUPS = [
 
 GROUPS.append(
     {
+        "id": "external",
+        "title": "External integration access",
+        "badge": "Optional",
+        "intro": "Connect dedicated read-only service accounts. URLs and credentials are configured here, never supplied by tools.",
+        "fields": [
+            {
+                "key": "external_services",
+                "name": "External service profiles (private JSON)",
+                "required": False,
+                "example": "Default: []",
+                "help": "A JSON array of named profiles for UniFi, WLED, Prometheus, Frigate, SNMP and scoped configuration files. Create least-privilege credentials in each service and keep writes off until human confirmation is configured. See the setup link for exact schemas and credential locations.",
+                "links": [
+                    (
+                        "Service setup and examples",
+                        "https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md",
+                    )
+                ],
+            }
+        ],
+    }
+)
+
+GROUPS.append(
+    {
         "id": "zigbee",
         "badge": "Optional",
         "title": "Zigbee diagnostics",

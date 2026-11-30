@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 @dataclass
 class Settings:
+    external_services: list[dict] = field(default_factory=list, repr=False)
     ha_url: str = "http://homeassistant.local:8123"
     ha_token: str = field(default="", repr=False)
     data_dir: Path = Path("data")
@@ -49,6 +50,7 @@ class Settings:
     def from_env(cls):
         env = os.environ
         return cls(
+            external_services=json.loads(env.get("EXTERNAL_SERVICES", "[]")),
             ha_url=env.get("HA_URL", "http://homeassistant.local:8123").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),
             data_dir=Path(env.get("DATA_DIR", "data")),
