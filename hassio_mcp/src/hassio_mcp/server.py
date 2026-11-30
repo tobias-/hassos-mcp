@@ -71,7 +71,7 @@ def build_server(settings=None, ha=None):
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
     esphome = ESPHome(settings)
-    esphome_runtime = ESPHomeRuntime(settings)
+    esphome_runtime = ESPHomeRuntime(settings, ha)
     esphome_changes = ESPHomeChanges(esphome_runtime, reviews)
     esphome_firmware = ESPHomeFirmware(esphome_runtime, esphome_changes)
     mcp = FastMCP(
@@ -167,7 +167,7 @@ def build_server(settings=None, ha=None):
 
     @mcp.tool(annotations=READ)
     async def esphome_get_status(device: str) -> dict:
-        """Probe live ESPHome native API via the isolated worker. Returns online/offline/unknown with timestamp, evidence, resolved LAN address and device identity when available. A timeout establishes API unreachability, not power state. No HA tracker inference or device actions."""
+        """Probe ESPHome native API via the worker, or fall back to HA-native integration/entity/Bluetooth-proxy diagnostics when the worker is unavailable. Select a filename for worker probes or an integration entry_id/title for HA fallback. Reports source and evidence; HA registration/load state never proves device connectivity. No device actions."""
         return await esphome_runtime.status(device)
 
     @mcp.tool(annotations=READ)

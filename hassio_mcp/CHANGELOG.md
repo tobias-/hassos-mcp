@@ -1,3 +1,7 @@
+# 0.21.0
+
+- Add worker-independent ESPHome and Bluetooth proxy status with explicit evidence and unknown-state handling.
+
 # 0.20.0
 
 - Add scoped external service profiles, integration diagnostics and read-only UniFi Network data.

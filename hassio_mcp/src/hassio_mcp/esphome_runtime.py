@@ -23,6 +23,7 @@ from .esphome import (
     mapping,
     parse,
 )
+from .esphome_diagnostics import inspect_esphome
 
 
 def sha(source):
@@ -55,7 +56,8 @@ def public_errors(function):
 
 
 class ESPHomeRuntime:
-    def __init__(self, settings):
+    def __init__(self, settings, ha=None):
+        self.ha = ha
         self.settings = settings
         self.files = ESPHome(settings)
 
@@ -228,8 +230,18 @@ class ESPHomeRuntime:
 
     @public_errors
     async def status(self, device):
-        original, snapshot = self.snapshot(device)
-        return await self.execute(original["device"], "status", snapshot)
+        if self.ha and (
+            not self.settings.esphome_worker_url
+            or len(self.settings.esphome_worker_token) < 32
+        ):
+            return await inspect_esphome(self.settings, self.ha, device)
+        try:
+            original, snapshot = self.snapshot(device)
+            return await self.execute(original["device"], "status", snapshot)
+        except ESPHomeError as exc:
+            if self.ha and exc.code == "BUILDER_UNAVAILABLE":
+                return await inspect_esphome(self.settings, self.ha, device)
+            raise
 
     @public_errors
     async def logs(self, device, source="device", lines=100):
