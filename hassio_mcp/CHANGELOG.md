@@ -1,3 +1,7 @@
+# 0.25.0
+
+- Add authenticated camera snapshots as bounded MCP image content with resolution controls and stripped metadata.
+
 # 0.24.0
 
 - Add allowlisted SNMP v2c/v3 GET, GETNEXT, GETBULK and bounded WALK without SET.

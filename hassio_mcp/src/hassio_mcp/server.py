@@ -8,6 +8,7 @@ from mcp.types import ToolAnnotations
 from .actions import Actions
 from .automation_management import AutomationManagement
 from .blueprints import Blueprints
+from .cameras import Cameras
 from .changes import Changes
 from .config import Settings
 from .config_files import ConfigFiles
@@ -72,6 +73,7 @@ def build_server(settings=None, ha=None):
     integrations = Integrations(settings, ha, services)
     prometheus = Prometheus(services)
     snmp = SNMP(services)
+    cameras = Cameras(settings, ha)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -214,6 +216,11 @@ def build_server(settings=None, ha=None):
     ) -> dict:
         """Read numeric OIDs from one configured SNMP v2c/v3 device. Scope, row/byte/time limits enforced; no SET. Typical allowed subtrees cover uptime, interface counters/errors/link state, CPU/memory. Current samples only; use Recorder/Prometheus for history."""
         return await snmp.read(profile, operation, oids, limit)
+
+    @mcp.tool(annotations=READ)
+    async def camera_snapshot(entity_id: str, max_edge: int = 1280):
+        """Fetch an image from one explicitly selected HA camera entity for visual analysis. Returns actual MCP image pixels and metadata; never exposes access tokens/stream URLs. Output resized to max_edge 128–2048, metadata stripped. Retrieval time is not exposure time; integration may return cached imagery. No camera configuration changes."""
+        return await cameras.snapshot(entity_id, max_edge)
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:
