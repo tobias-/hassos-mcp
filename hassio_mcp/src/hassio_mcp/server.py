@@ -25,6 +25,7 @@ from .postgres import Postgres
 from .resources import Resources
 from .review import ReviewStore
 from .suggestions import Suggestions
+from .wled import read_wled
 
 try:
     PLUGIN_VERSION = version("hassio-mcp")
@@ -154,6 +155,16 @@ def build_server(settings=None, ha=None):
         return await services.unifi(
             profile, operation, site_id, device_id, offset, limit
         )
+
+    @mcp.tool(annotations=READ)
+    async def wled_read(
+        profile: str,
+        operation: Literal["info", "state", "effects", "palettes", "presets", "config"],
+        offset: int = 0,
+        limit: int = 100,
+    ) -> dict:
+        """Read WLED firmware/LED/power diagnostics, segments, effects, palettes, presets/playlists and redacted configuration from a configured profile. Paginate effects/palettes/presets. Never executes WLED's mutating HTTP GET API or activates presets."""
+        return await read_wled(services, profile, operation, offset, limit)
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:

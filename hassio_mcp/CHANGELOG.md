@@ -1,3 +1,7 @@
+# 0.22.0
+
+- Add read-only WLED diagnostics, state, segments, effects, presets/playlists and redacted configuration.
+
 # 0.21.0
 
 - Add worker-independent ESPHome and Bluetooth proxy status with explicit evidence and unknown-state handling.
