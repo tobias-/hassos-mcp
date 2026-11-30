@@ -1,3 +1,7 @@
+# 0.26.0
+
+- Add allowlisted Frigate recording/event history and timestamped historical frame sampling.
+
 # 0.25.0
 
 - Add authenticated camera snapshots as bounded MCP image content with resolution controls and stripped metadata.

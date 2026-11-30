@@ -19,6 +19,7 @@ from .esphome import ESPHome
 from .esphome_changes import ESPHomeChanges
 from .esphome_firmware import ESPHomeFirmware
 from .esphome_runtime import ESPHomeRuntime
+from .frigate import Frigate
 from .ha import HomeAssistant, entity, time_range
 from .influx import Influx
 from .integrations import ExternalServices, Integrations
@@ -74,6 +75,7 @@ def build_server(settings=None, ha=None):
     prometheus = Prometheus(services)
     snmp = SNMP(services)
     cameras = Cameras(settings, ha)
+    frigate = Frigate(services)
     resources = Resources(ha, reviews)
     actions = Actions(ha, reviews)
     config_files = ConfigFiles(settings, ha, reviews)
@@ -221,6 +223,43 @@ def build_server(settings=None, ha=None):
     async def camera_snapshot(entity_id: str, max_edge: int = 1280):
         """Fetch an image from one explicitly selected HA camera entity for visual analysis. Returns actual MCP image pixels and metadata; never exposes access tokens/stream URLs. Output resized to max_edge 128–2048, metadata stripped. Retrieval time is not exposure time; integration may return cached imagery. No camera configuration changes."""
         return await cameras.snapshot(entity_id, max_edge)
+
+    @mcp.tool(annotations=READ)
+    def frigate_cameras(profile: str) -> dict:
+        """List camera names explicitly allowlisted in a configured Frigate profile. Registration does not prove imagery is available."""
+        return frigate.cameras(profile)
+
+    @mcp.tool(annotations=READ)
+    async def frigate_history(
+        profile: str,
+        camera: str,
+        start: str,
+        end: str,
+        kind: Literal["recordings", "events"] = "recordings",
+        offset: int = 0,
+        limit: int = 100,
+    ) -> dict:
+        """Discover retained recordings or events in a timezone-aware interval up to 24 hours. Recordings paginate by offset; events expose a before-time cursor. Missing imagery can reflect gaps/retention. No exports, recording changes or deletion."""
+        return await frigate.history(profile, camera, start, end, kind, offset, limit)
+
+    @mcp.tool(annotations=READ)
+    async def frigate_sample_frames(
+        profile: str,
+        camera: str,
+        start: str,
+        end: str,
+        samples: int = 3,
+        max_edge: int = 1280,
+    ):
+        """Return 1–4 timestamped recording frames sampled over an interval up to 24 hours as MCP images. Strict camera allowlist, image/time limits and per-frame availability reports. Use alongside HA weather history; do not infer clear weather from missing frames."""
+        return await frigate.frames(profile, camera, start, end, samples, max_edge)
+
+    @mcp.tool(annotations=READ)
+    async def frigate_event_snapshot(
+        profile: str, camera: str, event_id: str, max_edge: int = 1280
+    ):
+        """Read a retained event snapshot after checking the event belongs to the explicitly selected, allowlisted camera. Returns MCP image content, never a credential-bearing URL."""
+        return await frigate.event_snapshot(profile, camera, event_id, max_edge)
 
     @mcp.tool(annotations=READ)
     def esphome_list_devices(limit: int = 50, offset: int = 0) -> dict:
