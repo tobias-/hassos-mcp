@@ -151,6 +151,16 @@ async def test_real_stdio_discovery_and_missing_credentials(tmp_path):
             result = await session.call_tool(
                 "esphome_get_config", {"device": "solder-table"}
             )
+            assert "content" in tools["esphome_get_config"].outputSchema["properties"]
+            assert result.structuredContent["sha256"]
+            fallback = await session.call_tool(
+                "esphome_config_page", {"device": "solder-table", "limit": 40}
+            )
+            page = json.loads(fallback.content[0].text)
+            assert (
+                page["next_offset"] == 40
+                and page["sha256"] == result.structuredContent["sha256"]
+            )
             config = json.loads(result.content[0].text)
             assert config["success"] and "GPIO5 # relay" in config["content"]
             assert (
