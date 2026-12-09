@@ -4,6 +4,10 @@ A private MCP server for ChatGPT, running as a local HAOS app/add-on or Docker C
 
 ## Capabilities
 
+- [Calibrate and operate the local fog detector](docs/fog.md).
+- Request original-pixel crops with `camera_snapshot` and `frigate_frame_at`. Set `camera_entities` in HAOS or `HA_CAMERA_ENTITIES` (JSON array) in Compose to restrict direct camera reads.
+- Use `esphome_config_page` if a client drops the full configuration response. Use `esphome_propose_section` to validate and review a non-secret component on a configuration containing inline credentials.
+
 - General [Home Assistant REST and WebSocket API access](docs/ha-api.md): recognized reads and routine light/automation controls run directly; all other writes and unknown integration endpoints use exact human-approved requests. Camera responses return actual image content. Existing specialized editors remain available for stronger validation and backups.
 
 - Report the running plugin release with `get_version`, even when Home Assistant is offline. From 0.16.1, MCP initialization advertises the same installed release in `serverInfo.version`. After upgrading, refresh the ChatGPT connection to reload metadata. ChatGPT controls whether its page displays this version and any development-mode badge.

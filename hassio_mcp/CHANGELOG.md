@@ -1,3 +1,8 @@
+# 0.32.0
+
+- Add native-resolution camera crops, exact-time Frigate frames, ESPHome credential-preserving section edits, explicit config response fields and paginated text fallback.
+- Add a persistent, reviewed local fog detector with day/night reference calibration, Recorder weather history and HA sensor outputs. Set fog_apply to ask every time.
+
 # 0.31.0
 
 - Add reviewed multipart uploads and binary archive downloads, continuous MJPEG frame access, and ESPHome camera discovery and snapshots. Configure both new transfer apply tools to ask every time.
