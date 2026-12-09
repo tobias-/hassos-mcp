@@ -95,12 +95,29 @@ class CameraStreams:
                         or not 1 <= len(boundary) <= 200
                     ):
                         raise ValueError("HA did not return an MJPEG stream")
-                    parser = MultipartParser(
-                        boundary, {"on_part_data": append, "on_part_end": finish}
-                    )
+                    parser = None
+                    prefix = bytearray()
                     async for chunk in r.aiter_bytes():
                         if asyncio.get_running_loop().time() - stream.last_read > 60:
                             break
+                        if parser is None:
+                            prefix.extend(chunk)
+                            data = bytes(prefix).lstrip(b"\r\n")
+                            first, sep, _ = data.partition(b"\n")
+                            if not sep and len(prefix) <= 512:
+                                continue
+                            first = first.rstrip(b"\r")
+                            # Some HA cameras include the delimiter dashes in Content-Type.
+                            if first == boundary and boundary.startswith(b"--"):
+                                boundary = boundary[2:]
+                            elif first != b"--" + boundary:
+                                raise ValueError("Invalid opening MJPEG delimiter")
+                            parser = MultipartParser(
+                                boundary,
+                                {"on_part_data": append, "on_part_end": finish},
+                            )
+                            chunk = data
+                            prefix.clear()
                         parser.write(chunk)
         except HAError as exc:
             stream.error = str(exc)
