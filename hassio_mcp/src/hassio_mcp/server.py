@@ -1,10 +1,11 @@
+import json
 import logging
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError, version
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from mcp.types import TextContent, ToolAnnotations
 from pydantic import BaseModel
 
 from .actions import Actions
@@ -558,6 +559,29 @@ def build_server(settings=None, ha=None):
     def esphome_get_config(device: str) -> ESPHomeConfigResult:
         """Read a discovered ESPHome configuration by filename or unique filename stem (e.g. solder-table). Returns exact original UTF-8 YAML when no inline credentials are detected. Otherwise replaces inline credential values with <secret>, sets redacted=true/writeback_safe=false and includes warnings: tell the user this is an inspection-only copy, with normalized formatting and omitted comments, never suitable for writeback. Existing !secret references remain intact and are never expanded. SHA-256 and size always describe original file bytes. Rejects unsafe paths, aliases, malformed YAML and oversized files; never silently truncates. This is source inspection, not toolchain validation or physical device status. No writes, compilation, flashing or restarts."""
         return esphome.get_config(device)
+
+    @mcp.tool(annotations=READ, structured_output=False)
+    def esphome_config_page(
+        device: str, offset: int = 0, limit: int = 2048, expected_sha256: str = ""
+    ):
+        """Text-only fallback for connectors showing an empty ESPHome result. Return up to 4096 characters of the redacted view, a source hash, and next_offset. Pin subsequent pages with expected_sha256."""
+        if offset < 0 or not 1 <= limit <= 4096:
+            raise ValueError("Use a nonnegative offset and limit 1–4096")
+        result = esphome.get_config(device)
+        if result.get("success"):
+            if expected_sha256 and result["sha256"] != expected_sha256:
+                raise ValueError("Source changed; restart at offset zero")
+            source = result.pop("content")
+            if offset > len(source):
+                raise ValueError("Offset past end of view")
+            end = offset + limit
+            result.update(
+                content=source[offset:end],
+                offset=offset,
+                next_offset=end if end < len(source) else None,
+                total_characters=len(source),
+            )
+        return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False))]
 
     @mcp.tool(annotations=READ)
     async def esphome_get_status(device: str) -> dict:
