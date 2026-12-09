@@ -148,3 +148,18 @@ async def test_uncertain_replace_is_consumed_and_backup_remains(changes, monkeyp
     assert not (await changes.apply(proposal["proposal_id"], proposal["digest"]))[
         "success"
     ]
+
+
+async def test_inline_credential_section(changes):
+    path = changes.runtime.files.root / "controller.yaml"
+    original = SOURCE.replace("!secret wifi_password", "super-private-inline")
+    path.write_text(original)
+    view = changes.runtime.files.get_config("controller")
+    p = await changes.propose_section(
+        "controller", "light:\n  - platform: binary\n", view["sha256"]
+    )
+    assert p["success"] and "super-private-inline" not in str(p)
+    assert path.read_text() == original
+    saved = await changes.apply(p["proposal_id"], p["digest"])
+    assert saved["success"] and path.read_text().startswith(original)
+    assert "light:" in path.read_text()

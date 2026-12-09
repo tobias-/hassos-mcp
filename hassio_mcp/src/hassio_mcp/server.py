@@ -568,6 +568,15 @@ def build_server(settings=None, ha=None):
         return await esphome_runtime.validate(device, config_yaml)
 
     @mcp.tool(annotations=PROPOSE)
+    async def esphome_propose_section(
+        device: str, section_yaml: str, expected_sha256: str
+    ) -> dict:
+        """Validate one top-level non-secret component addition or replacement while preserving existing inline credentials. Review the redacted diff before explicit acceptance through esphome_apply_config_change."""
+        return await esphome_changes.propose_section(
+            device, section_yaml, expected_sha256
+        )
+
+    @mcp.tool(annotations=PROPOSE)
     async def esphome_propose_config_change(
         device: str, config_yaml: str, expected_sha256: str
     ) -> dict:

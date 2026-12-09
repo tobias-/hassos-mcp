@@ -6,7 +6,13 @@ import re
 import stat
 import uuid
 
-from .esphome import ESPHomeError
+from .esphome import (
+    ESPHomeError,
+    check_credentials,
+    mapping,
+    parse,
+    redact_config,
+)
 from .esphome_runtime import public_errors, require, sha, snapshot_digest
 
 
@@ -25,6 +31,83 @@ class ESPHomeChanges:
                 "ACCESS_DENIED", "Proposal belongs to a different operation."
             )
         return proposal
+
+    def section_candidate(self, device, section, expected_sha256):
+        original = require(self.runtime.files.get_config(device))
+        name = original["device"]
+        with self.runtime.files.directory() as fd:
+            raw, source, _ = self.runtime.files.read(fd, name)
+        if sha(source) != expected_sha256:
+            raise ESPHomeError("CONFIG_CONFLICT", "Source changed; read it again.")
+        doc = parse(source)
+        patch = parse(section)
+        check_credentials(patch, section, self.settings)
+        if (
+            len(patch.value) != 1
+            or "<secret>" in section
+            or section.lstrip() != section
+        ):
+            raise ESPHomeError(
+                "CONFIG_INVALID",
+                "Supply one top-level component section, without placeholders.",
+            )
+        key = patch.value[0][0].value
+        if (
+            not re.fullmatch(r"[a-z][a-z0-9_]*", key)
+            or patch.value[0][0].start_mark.column != 0
+        ):
+            raise ESPHomeError("CONFIG_INVALID", "Supply a top-level component name.")
+        if doc.flow_style:
+            raise ESPHomeError(
+                "CONFIG_INVALID", "Scoped edits require block-style YAML."
+            )
+        current = mapping(doc)
+        if key in current:
+            keys = [k for k, _ in doc.value]
+            idx = next(i for i, k in enumerate(keys) if k.value == key)
+            start = keys[idx].start_mark.index
+            end = keys[idx + 1].start_mark.index if idx + 1 < len(keys) else len(source)
+            old_section = source[start:end]
+            check_credentials(parse(old_section), old_section, self.settings)
+        else:
+            start = end = len(source)
+        candidate = source[:start] + "\n" + section.rstrip() + "\n" + source[end:]
+        snapshot = self.runtime.inline_snapshot(candidate, section)
+        before = original["content"]
+        after = redact_config(parse(candidate), candidate, self.settings)[0]
+        if before == after:
+            raise ESPHomeError("CONFIG_INVALID", "No visible change.")
+        return original, candidate, snapshot, before, after
+
+    @public_errors
+    async def propose_section(self, device, section, expected_sha256):
+        original, candidate, snapshot, before, after = self.section_candidate(
+            device, section, expected_sha256
+        )
+        validation = require(
+            await self.runtime.execute(original["device"], "validate", snapshot)
+        )
+        if validation.get("status") != "succeeded":
+            raise ESPHomeError(
+                "CONFIG_INVALID",
+                "Validation must finish successfully before proposing a section change.",
+            )
+        return {
+            "success": True,
+            **self.reviews.propose(
+                {
+                    "kind": "esphome_section",
+                    "device": original["device"],
+                    "section": section,
+                    "before": before,
+                    "after": after,
+                    "expected_sha256": expected_sha256,
+                    "content_sha256": sha(candidate),
+                    "snapshot_sha256": snapshot_digest(snapshot),
+                    "impact": "Replace or append one credential-free component. Inline credentials remain on the device configuration server. No compilation or installation.",
+                }
+            ),
+        }
 
     @public_errors
     async def propose(self, device, config_yaml, expected_sha256):
@@ -105,7 +188,11 @@ class ESPHomeChanges:
             proposal = self.reviews.status(proposal_id)
         except ValueError:
             raise ESPHomeError("CONFIG_CONFLICT", "Unknown ESPHome proposal.") from None
-        if proposal["kind"] not in ("esphome_config", "esphome_install"):
+        if proposal["kind"] not in (
+            "esphome_config",
+            "esphome_install",
+            "esphome_section",
+        ):
             raise ESPHomeError(
                 "ACCESS_DENIED", "Proposal belongs to another operation."
             )
@@ -124,9 +211,15 @@ class ESPHomeChanges:
             )
 
         async def perform(proposal):
-            original, snapshot = self.runtime.snapshot(
-                proposal["device"], proposal["after"]
-            )
+            if proposal["kind"] == "esphome_section":
+                original, candidate, snapshot, _, _ = self.section_candidate(
+                    proposal["device"], proposal["section"], proposal["expected_sha256"]
+                )
+            else:
+                candidate = proposal["after"]
+                original, snapshot = self.runtime.snapshot(
+                    proposal["device"], candidate
+                )
             if (
                 original["sha256"] != proposal["expected_sha256"]
                 or snapshot_digest(snapshot) != proposal["snapshot_sha256"]
@@ -162,7 +255,7 @@ class ESPHomeChanges:
                         os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode))
                         if os.getuid() == 0:
                             os.fchown(stream.fileno(), info.st_uid, info.st_gid)
-                        stream.write(proposal["after"].encode())
+                        stream.write(candidate.encode())
                         stream.flush()
                         os.fsync(stream.fileno())
                     current, _, _ = self.runtime.files.read(fd, proposal["device"])
@@ -199,14 +292,19 @@ class ESPHomeChanges:
                 "device": proposal["device"],
                 "sha256": proposal["content_sha256"],
                 "backup_reference": proposal_id,
-                "backup_location": "management_changes.sqlite3 proposal before field; inspect esphome_change_status or propose a reviewed rollback",
+                "backup_location": "Redacted view in proposal; original credentials stay on disk."
+                if proposal["kind"] == "esphome_section"
+                else "management_changes.sqlite3 proposal before field; inspect esphome_change_status or propose a reviewed rollback",
             }
 
         try:
+            kind = self.reviews.status(proposal_id)["kind"]
+            if kind not in {"esphome_config", "esphome_section"}:
+                raise ValueError("Wrong proposal kind")
             return await self.reviews.apply(
                 proposal_id,
                 approved_digest,
-                "esphome_config",
+                kind,
                 perform,
                 enabled=self.settings.esphome_config_writes_enabled,
             )

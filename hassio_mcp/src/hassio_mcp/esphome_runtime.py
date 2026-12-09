@@ -22,6 +22,7 @@ from .esphome import (
     file_error,
     mapping,
     parse,
+    private_field,
 )
 from .esphome_diagnostics import inspect_esphome
 
@@ -69,6 +70,51 @@ class ESPHomeRuntime:
                 "Source contains inline credentials and was redacted for inspection. Move them to secrets.yaml locally before runtime operations or configuration proposals; never use the redacted view as replacement YAML.",
             )
         source = original["content"] if replacement is None else replacement
+        return original, self.validation_snapshot(source)
+
+    def inline_snapshot(self, candidate, section=""):
+        parsed = parse(candidate)
+        # Substitute temporary !secret references only for validation. The text
+        # saved to disk is the byte-preserving candidate above.
+        inline = {}
+        spans = []
+
+        def walk(node, path=()):
+            if isinstance(node, MappingNode):
+                for k, v in node.value:
+                    child = (*path, k.value)
+                    if private_field(k.value, v, child):
+                        if (
+                            not isinstance(v, ScalarNode)
+                            or v.tag != "tag:yaml.org,2002:str"
+                        ):
+                            raise ESPHomeError(
+                                "ACCESS_DENIED",
+                                "Only scalar inline credentials can be preserved.",
+                            )
+                        alias = f"mcp_inline_{len(inline)}"
+                        if alias in candidate or (v.value and v.value in section):
+                            raise ESPHomeError(
+                                "ACCESS_DENIED",
+                                "Section overlaps a protected credential.",
+                            )
+                        inline[alias] = v.value
+                        spans.append(
+                            (v.start_mark.index, v.end_mark.index, "!secret " + alias)
+                        )
+                    else:
+                        walk(v, child)
+            elif isinstance(node, SequenceNode):
+                for i, v in enumerate(node.value):
+                    walk(v, (*path, i))
+
+        walk(parsed)
+        sanitized = candidate
+        for start, end, ref in reversed(spans):
+            sanitized = sanitized[:start] + ref + sanitized[end:]
+        return self.validation_snapshot(sanitized, inline)
+
+    def validation_snapshot(self, source, inline=None):
         if "<secret>" in source:
             raise ESPHomeError(
                 "CONFIG_INVALID",
@@ -99,7 +145,8 @@ class ESPHomeRuntime:
                     walk(value)
 
         walk(document)
-        secrets = {}
+        secrets = dict(inline or {})
+        references -= secrets.keys()
         if references:
             # Read only referenced values for the worker, never for MCP responses.
             with self.files.directory() as fd:
@@ -135,7 +182,7 @@ class ESPHomeRuntime:
                             "A required ESPHome secret is missing or is not a scalar literal.",
                         )
                     secrets[key] = value.value
-        return original, {"source": source, "secrets": secrets}
+        return {"source": source, "secrets": secrets}
 
     async def request(self, method, path, payload=None):
         if (
@@ -260,5 +307,11 @@ class ESPHomeRuntime:
 
     @public_errors
     async def validate(self, device, config_yaml=None):
-        original, snapshot = self.snapshot(device, config_yaml)
+        original = require(self.files.get_config(device))
+        if config_yaml is None and original.get("redacted"):
+            with self.files.directory() as fd:
+                _, source, _ = self.files.read(fd, original["device"])
+            snapshot = self.inline_snapshot(source)
+        else:
+            original, snapshot = self.snapshot(device, config_yaml)
         return await self.execute(original["device"], "validate", snapshot)
