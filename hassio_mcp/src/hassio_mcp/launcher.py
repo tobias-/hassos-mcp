@@ -73,6 +73,7 @@ def main():
             "allow_automation_writes": "ALLOW_AUTOMATION_WRITES",
             "allow_blueprint_writes": "ALLOW_BLUEPRINT_WRITES",
             "allow_management_writes": "ALLOW_MANAGEMENT_WRITES",
+            "allow_ha_api_writes": "ALLOW_HA_API_WRITES",
             "influx_url": "INFLUX_URL",
             "influx_version": "INFLUX_VERSION",
             "influx_database": "INFLUX_DATABASE",

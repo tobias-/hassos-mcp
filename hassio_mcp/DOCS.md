@@ -376,6 +376,20 @@ Default: false
 
 [Database setup and permissions](https://github.com/tobias-/hassos-mcp/blob/master/docs/postgres.md)
 
+## General Home Assistant API access
+
+Use REST and WebSocket APIs without adding a separate MCP tool for each integration. Known reads work immediately; unknown requests and other writes require exact review.
+
+### Allow reviewed Home Assistant API requests and routine light controls
+
+Configuration field: `allow_ha_api_writes`
+
+Before enabling, set ha_api_apply to Ask every time in ChatGPT and refresh the tool list. This grants broad access with the existing HA identity, including unknown integration/Supervisor requests after approval. Routine light turn_on/off/toggle with explicit entities can run directly through ha_api_control; existing automation controls remain preauthorized. Generic requests have no automatic backup or rollback. The server cannot verify a ChatGPT approval click.
+
+Default: false
+
+[API policy, examples and client setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md)
+
 ## Save and connect
 
 1. Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.

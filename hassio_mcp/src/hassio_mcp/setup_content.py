@@ -540,6 +540,30 @@ GROUPS.append(
     }
 )
 
+GROUPS.append(
+    {
+        "id": "ha-api",
+        "title": "General Home Assistant API access",
+        "badge": "Optional writes",
+        "intro": "Use REST and WebSocket APIs without adding a separate MCP tool for each integration. Known reads work immediately; unknown requests and other writes require exact review.",
+        "fields": [
+            {
+                "key": "allow_ha_api_writes",
+                "name": "Allow reviewed Home Assistant API requests and routine light controls",
+                "required": False,
+                "example": "Default: false",
+                "help": "Before enabling, set ha_api_apply to Ask every time in ChatGPT and refresh the tool list. This grants broad access with the existing HA identity, including unknown integration/Supervisor requests after approval. Routine light turn_on/off/toggle with explicit entities can run directly through ha_api_control; existing automation controls remain preauthorized. Generic requests have no automatic backup or rollback. The server cannot verify a ChatGPT approval click.",
+                "links": [
+                    (
+                        "API policy, examples and client setup",
+                        "https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md",
+                    )
+                ],
+            }
+        ],
+    }
+)
+
 FINISH = [
     "Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.",
     "Open ChatGPT → Plugins → Add custom MCP server. Choose Connection: Tunnel and select the tunnel you created.",

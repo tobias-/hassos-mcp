@@ -2,10 +2,9 @@ import json
 
 import httpx
 import pytest
-from websockets.asyncio.server import serve
-
 from hassio_mcp.config import Settings
 from hassio_mcp.ha import HAError, HomeAssistant
+from websockets.asyncio.server import serve
 
 
 async def test_rest_auth_no_redirects_and_private_errors(monkeypatch):
@@ -70,3 +69,34 @@ async def test_websocket_auth_and_command_dispatch():
         "type": "automation/config",
         "entity_id": "automation.test",
     }
+
+
+async def test_websocket_redirect_never_receives_ha_credentials():
+    from http import HTTPStatus
+
+    from websockets.exceptions import InvalidStatus
+
+    contacted = []
+
+    async def destination(ws):
+        contacted.append(True)
+        await ws.close()
+
+    async with serve(destination, "127.0.0.1", 0) as target:
+        target_port = target.sockets[0].getsockname()[1]
+
+        def redirect(connection, request):
+            response = connection.respond(HTTPStatus.FOUND, "redirect")
+            response.headers["Location"] = f"ws://127.0.0.1:{target_port}/api/websocket"
+            return response
+
+        async with serve(
+            destination, "127.0.0.1", 0, process_request=redirect
+        ) as origin:
+            port = origin.sockets[0].getsockname()[1]
+            ha = HomeAssistant(
+                Settings(ha_url=f"http://127.0.0.1:{port}", ha_token="secret")
+            )
+            with pytest.raises(InvalidStatus):
+                await ha.ws("get_config")
+    assert not contacted

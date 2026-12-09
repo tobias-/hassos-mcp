@@ -13,6 +13,13 @@ from .config import Settings, validate_url
 MAX_RESPONSE = 8 * 1024 * 1024
 
 
+class HAWebSocketConnect(connect):
+    """Never authenticate to a redirect target, even on a trusted HA origin."""
+
+    def process_redirect(self, exc):
+        return exc
+
+
 def entity(value: str, domain: str | None = None):
     if not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", value):
         raise ValueError("Invalid entity ID")
@@ -126,7 +133,9 @@ class HomeAssistant:
         )
         kwargs = {"ssl": self.settings.tls()} if url.startswith("wss:") else {}
         async with asyncio.timeout(30):
-            async with connect(url, max_size=MAX_RESPONSE, proxy=None, **kwargs) as ws:
+            async with HAWebSocketConnect(
+                url, max_size=MAX_RESPONSE, proxy=None, **kwargs
+            ) as ws:
                 if json.loads(await ws.recv()).get("type") != "auth_required":
                     raise HAError("unexpected authentication handshake")
                 await ws.send(

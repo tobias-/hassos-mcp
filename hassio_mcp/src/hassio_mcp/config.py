@@ -34,6 +34,7 @@ class Settings:
     writes_enabled: bool = False
     blueprint_writes_enabled: bool = False
     management_writes_enabled: bool = False
+    api_writes_enabled: bool = False
     ha_ca: str = ""
     ha_cert: str = ""
     ha_key: str = field(default="", repr=False)
@@ -51,6 +52,8 @@ class Settings:
         env = os.environ
         return cls(
             external_services=json.loads(env.get("EXTERNAL_SERVICES", "[]")),
+            api_writes_enabled=env.get("ALLOW_HA_API_WRITES", "false").lower()
+            == "true",
             ha_url=env.get("HA_URL", "http://homeassistant.local:8123").rstrip("/"),
             ha_token=env.get("HA_TOKEN", ""),
             data_dir=Path(env.get("DATA_DIR", "data")),

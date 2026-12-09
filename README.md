@@ -4,6 +4,8 @@ A private MCP server for ChatGPT, running as a local HAOS app/add-on or Docker C
 
 ## Capabilities
 
+- General [Home Assistant REST and WebSocket API access](docs/ha-api.md): recognized reads and routine light/automation controls run directly; all other writes and unknown integration endpoints use exact human-approved requests. Camera responses return actual image content. Existing specialized editors remain available for stronger validation and backups.
+
 - Report the running plugin release with `get_version`, even when Home Assistant is offline. From 0.16.1, MCP initialization advertises the same installed release in `serverInfo.version`. After upgrading, refresh the ChatGPT connection to reload metadata. ChatGPT controls whether its page displays this version and any development-mode badge.
 - Read all current entity values and attributes, with filtering and pagination.
 - Read Recorder state history and long-term statistics, subject to retention and exclusions.

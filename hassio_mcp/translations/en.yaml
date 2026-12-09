@@ -191,3 +191,11 @@ configuration:
     description: 'Keep off until postgres_apply_admin asks every time in ChatGPT. Every operation requires an exact
       SQL proposal, human acceptance, digest, expiry and one-time use. A consumed or uncertain write must never
       be retried automatically. Default: false Setup links: open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/postgres.md'
+  allow_ha_api_writes:
+    name: Allow reviewed Home Assistant API requests and routine light controls
+    description: 'Before enabling, set ha_api_apply to Ask every time in ChatGPT and refresh the tool list. This
+      grants broad access with the existing HA identity, including unknown integration/Supervisor requests after
+      approval. Routine light turn_on/off/toggle with explicit entities can run directly through ha_api_control;
+      existing automation controls remain preauthorized. Generic requests have no automatic backup or rollback.
+      The server cannot verify a ChatGPT approval click. Default: false Setup links: open Web UI or the Documentation
+      tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md'

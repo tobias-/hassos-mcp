@@ -36,6 +36,9 @@ async def test_real_stdio_discovery_and_missing_credentials(tmp_path):
             assert initialized.serverInfo.version == version("hassio-mcp")
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             for name in (
+                "ha_api_policy",
+                "ha_api_read",
+                "ha_api_audit",
                 "external_services",
                 "inspect_integration",
                 "integration_diagnostics",
@@ -58,6 +61,7 @@ async def test_real_stdio_discovery_and_missing_credentials(tmp_path):
             ):
                 assert tools[name].annotations.readOnlyHint is True
             for name in (
+                "ha_api_apply",
                 "apply_template_helper",
                 "apply_dashboard_card",
                 "apply_service_config",
@@ -65,9 +69,24 @@ async def test_real_stdio_discovery_and_missing_credentials(tmp_path):
             ):
                 assert tools[name].annotations.destructiveHint is True
                 result = await session.call_tool(
-                    name, {"proposal_id": "fake", "approved_digest": "fake"}
+                    name,
+                    {
+                        "proposal_id": "fake",
+                        "approved_digest": "fake",
+                        **(
+                            {"request": {"path": "/api/states"}}
+                            if name == "ha_api_apply"
+                            else {}
+                        ),
+                    },
                 )
                 assert result.isError
+            assert tools["ha_api_control"].annotations.readOnlyHint is False
+            assert tools["ha_api_control"].annotations.destructiveHint is False
+            policy = await session.call_tool(
+                "ha_api_policy", {"request": {"path": "/api/new_integration/operate"}}
+            )
+            assert json.loads(policy.content[0].text)["classification"] == "review"
             for name in (
                 "zha_logs",
                 "zha_capture_status",

@@ -1,3 +1,9 @@
+# 0.29.0
+
+- Add a general Home Assistant REST/WebSocket gateway: recognized reads, direct routine light/automation controls, and exact human-approved requests for all other/unknown operations.
+- Return redacted JSON/text and actual camera images, expose policy classification and persistent request audit, and prevent URL/protocol/redirect approval bypasses.
+- Add a separate broad API write switch, client-confirmation setup, digest/expiry/replay checks and explicit request previews. Specialized editors remain available; generic calls do not promise backups, target-state checks or rollback.
+
 # 0.28.1
 
 - Complete scoped UniFi connected-client detail reads in addition to device statistics and client inventory.

@@ -1,5 +1,5 @@
 name: Home Assistant Private MCP
-version: "0.28.1"
+version: "0.29.0"
 slug: hassio_mcp
 url: https://github.com/tobias-/hassos-mcp
 description: Private ChatGPT access to states, history, traces and reviewed automation edits
@@ -28,6 +28,7 @@ options:
   allow_automation_writes: false
   allow_blueprint_writes: false
   allow_management_writes: false
+  allow_ha_api_writes: false
   yaml_files: []
   config_files: []
   esphome_config_dir: ""
@@ -63,6 +64,7 @@ schema:
   allow_automation_writes: bool
   allow_blueprint_writes: bool
   allow_management_writes: bool
+  allow_ha_api_writes: bool
   yaml_files:
     - str
   config_files:
