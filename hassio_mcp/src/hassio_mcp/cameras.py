@@ -15,6 +15,8 @@ from PIL import Image, UnidentifiedImageError
 
 from .ha import HAError, entity
 
+SNAPSHOT_SUFFIX = "#snapshot"
+
 
 class FrameBudget:
     def __init__(self):
@@ -100,6 +102,30 @@ class Cameras:
     def __init__(self, settings, ha):
         self.settings, self.ha = settings, ha
         self.budget = FrameBudget()
+
+    def describe_state(self, state):
+        entity_id = state["entity_id"]
+        if not entity_id.startswith("camera."):
+            return state
+        # Both attributes grant access to the image outside the MCP.
+        state = {
+            **state,
+            "attributes": {
+                key: value
+                for key, value in state.get("attributes", {}).items()
+                if key not in {"access_token", "entity_picture"}
+            },
+        }
+        allowed = self.settings.camera_entities
+        if not allowed or entity_id in allowed:
+            return {
+                **state,
+                "snapshot_request": {
+                    "tool": "get_state",
+                    "arguments": {"entity_id": entity_id + SNAPSHOT_SUFFIX},
+                },
+            }
+        return state
 
     async def esphome_cameras(self):
         entities, devices = await asyncio.gather(

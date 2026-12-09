@@ -6,6 +6,7 @@ A private MCP server for ChatGPT, running as a local HAOS app/add-on or Docker C
 
 - [Calibrate and operate the local fog detector](docs/fog.md).
 - Request original-pixel crops with `camera_snapshot` and `frigate_frame_at`. Set `camera_entities` in HAOS or `HA_CAMERA_ENTITIES` (JSON array) in Compose to restrict direct camera reads.
+- If ChatGPT only lists the older tools, use `list_states(domain="camera")` and follow the camera's `snapshot_request`. For example, `get_state(entity_id="camera.water_camera_camera#snapshot")` returns the current image as an MCP JPEG. Reading the plain entity ID returns metadata. Both snapshot paths use the configured camera allowlist.
 - Use `esphome_config_page` if a client drops the full configuration response. Use `esphome_propose_section` to validate and review a non-secret component on a configuration containing inline credentials.
 
 - General [Home Assistant REST and WebSocket API access](docs/ha-api.md): recognized reads and routine light/automation controls run directly; all other writes and unknown integration endpoints use exact human-approved requests. Camera responses return actual image content. Existing specialized editors remain available for stronger validation and backups.
@@ -90,6 +91,8 @@ The log is a separate SQLite file at `/data/state/suggestions.sqlite3` in both H
 Both tools work with automation writes disabled and HA unavailable. Submitting is correctly marked as a local write, so client permission settings still apply. Reports should omit credentials and unnecessary household data; the server additionally redacts known configured tokens/passwords, but cannot recognize every possible secret in free text. Nothing automatically copies raw HA logs or conversations into the suggestion box.
 
 After upgrading to 0.3.0, refresh the plugin's tools in ChatGPT to discover the two new tools.
+
+If `get_version` reports a current release but ChatGPT has no `camera_snapshot` tool, open the workspace app settings for Hassos MCP, refresh its tools and review the new actions. A workspace can keep using its published catalog across server upgrades. Test the refreshed connection by asking for a snapshot of a specific camera. [OpenAI's custom MCP connection guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 
 ## YAML editing and recovery limits
 

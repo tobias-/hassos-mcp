@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import TextContent, ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel
 
 from .actions import Actions
@@ -13,7 +13,7 @@ from .api_gateway import APIGateway
 from .automation_management import AutomationManagement
 from .blueprints import Blueprints
 from .camera_stream import CameraStreams
-from .cameras import Cameras
+from .cameras import SNAPSHOT_SUFFIX, Cameras
 from .changes import Changes
 from .config import Settings
 from .config_files import ConfigFiles
@@ -801,12 +801,25 @@ def build_server(settings=None, ha=None):
                 + str(s.get("attributes", {}).get("friendly_name", ""))
             ).lower()
         ]
-        return page(sorted(selected, key=lambda s: s["entity_id"]), offset, limit)
+        result = page(sorted(selected, key=lambda s: s["entity_id"]), offset, limit)
+        result["items"] = [cameras.describe_state(s) for s in result["items"]]
+        return result
 
     @mcp.tool(annotations=READ)
-    async def get_state(entity_id: str) -> dict:
-        """Read one entity's current state, attributes, and timestamps."""
-        return await ha.request("GET", "/api/states/" + entity(entity_id))
+    async def get_state(entity_id: str) -> CallToolResult:
+        """Read one entity's state. For current camera pixels, append #snapshot to a camera entity ID. Returns an MCP JPEG image on explicit snapshot requests."""
+        if entity_id.endswith(SNAPSHOT_SUFFIX):
+            content = await cameras.snapshot(entity_id.removesuffix(SNAPSHOT_SUFFIX))
+            return CallToolResult(
+                content=content, structuredContent=json.loads(content[0].text)
+            )
+        state = cameras.describe_state(
+            await ha.request("GET", "/api/states/" + entity(entity_id))
+        )
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps(state))],
+            structuredContent=state,
+        )
 
     @mcp.tool(annotations=READ)
     async def state_history(

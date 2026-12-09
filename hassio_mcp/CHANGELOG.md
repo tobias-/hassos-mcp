@@ -1,3 +1,7 @@
+# 0.32.1
+
+- Camera state and inventory results include a snapshot request that works with the original `get_state(entity_id)` tool signature. An explicit `#snapshot` request returns JPEG pixels using the same authenticated camera reader and limits as `camera_snapshot`. Current camera state results omit the access token and picture URL.
+
 # 0.32.0
 
 - Add native-resolution camera crops, exact-time Frigate frames, ESPHome credential-preserving section edits, explicit config response fields and paginated text fallback.
