@@ -11,9 +11,9 @@ from threading import Event
 from .setup_ui import start_setup_server
 
 
-def run_haos(missing):
+def run_haos(missing, *, ingress=True):
     """Keep setup accessible before credentials exist; supervise the tunnel once ready."""
-    server = start_setup_server()
+    server = start_setup_server() if ingress else None
     stop = Event()
     previous = {}
     for signum in (signal.SIGTERM, signal.SIGINT):
@@ -42,8 +42,9 @@ def run_haos(missing):
                 with suppress(ProcessLookupError):
                     os.killpg(child.pid, signal.SIGKILL)
                 child.wait()
-        server.shutdown()
-        server.server_close()
+        if server:
+            server.shutdown()
+            server.server_close()
         for signum, handler in previous.items():
             signal.signal(signum, handler)
 
@@ -109,11 +110,22 @@ def main():
     # No HTTP MCP endpoint. The subprocess serves JSON-RPC on its private pipes.
     os.environ["MCP_COMMAND"] = "hassio-mcp"
     os.environ["HEALTH_LISTEN_ADDR"] = "127.0.0.1:8080"
-    if options_path.exists():
-        raise SystemExit(run_haos(missing))
-    if missing:
+    if missing and not options_path.exists():
         raise SystemExit("Missing configuration: " + ", ".join(missing))
-    os.execvp("tunnel-client", ["tunnel-client", "run"])
+    import asyncio
+    from threading import Thread
+
+    from .config import Settings
+    from .fog import monitor
+
+    if os.environ.get("HA_TOKEN"):
+        settings = Settings.from_env()
+        Thread(
+            target=lambda: asyncio.run(monitor(settings)),
+            daemon=True,
+            name="local-fog-detector",
+        ).start()
+    raise SystemExit(run_haos(missing, ingress=options_path.exists()))
 
 
 if __name__ == "__main__":

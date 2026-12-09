@@ -23,6 +23,7 @@ from .esphome import ESPHome
 from .esphome_changes import ESPHomeChanges
 from .esphome_firmware import ESPHomeFirmware
 from .esphome_runtime import ESPHomeRuntime
+from .fog import Fog
 from .frigate import Frigate
 from .ha import HomeAssistant, entity, time_range
 from .helpers_dashboards import HelpersDashboards
@@ -106,6 +107,7 @@ def build_server(settings=None, ha=None):
     snmp = SNMP(services)
     cameras = Cameras(settings, ha)
     frigate = Frigate(services)
+    fog = Fog(ha, services, reviews)
     ui_management = HelpersDashboards(settings, ha, reviews)
     service_config = ServiceConfig(services, ha, reviews)
     resources = Resources(ha, reviews)
@@ -380,6 +382,26 @@ def build_server(settings=None, ha=None):
             if crop is not None
             else await cameras.snapshot(entity_id, max_edge)
         )
+
+    @mcp.tool(annotations=READ)
+    def fog_status() -> dict:
+        """Inspect the saved fog detector configuration, calibration, health and output entity IDs."""
+        return fog.status()
+
+    @mcp.tool(annotations=READ)
+    async def fog_preview(config: dict, timestamp: str) -> dict:
+        """Calibrate against clear_day/clear_night references and replay one historical observation without writing HA entities. See fog setup guide."""
+        return await fog.evaluate(await fog.calibrate(config), timestamp)
+
+    @mcp.tool(annotations=PROPOSE)
+    async def fog_propose(config: dict | None = None) -> dict:
+        """Review a persistent detector using profile, camera, regions (near control first then distant landmarks), clear_day/clear_night timestamps and weather entity mapping. Null stops it. Show diff and await human approval."""
+        return await fog.propose(config)
+
+    @mcp.tool(annotations=WRITE)
+    async def fog_apply(proposal_id: str, approved_digest: str) -> dict:
+        """Require human approval EVERY time before changing the local fog detector or its periodic publication to HA."""
+        return await fog.apply(proposal_id, approved_digest)
 
     @mcp.tool(annotations=READ)
     async def frigate_frame_at(
