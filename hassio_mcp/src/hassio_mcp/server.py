@@ -155,6 +155,20 @@ def build_server(settings=None, ha=None):
     mcp._mcp_server.version = PLUGIN_VERSION
 
     @mcp.tool(annotations=PROPOSE)
+    def ha_propose_download(
+        path: str, filename: str, params: dict | None = None
+    ) -> dict:
+        """Review a binary download from a fixed HA API path into the private transfer outbox. Review destination and possible sensitive archive contents before approval."""
+        return transfers.propose_download(path, filename, params or {})
+
+    @mcp.tool(annotations=WRITE)
+    async def ha_apply_download(
+        proposal_id: str, approved_digest: str, transfer: dict
+    ) -> dict:
+        """Ask every time. Save the exact approved download without overwriting existing files. Pass the proposal's after object as transfer."""
+        return await transfers.apply_download(proposal_id, approved_digest, transfer)
+
+    @mcp.tool(annotations=PROPOSE)
     async def ha_propose_upload(
         filename: str,
         path: str = "/api/file_upload",

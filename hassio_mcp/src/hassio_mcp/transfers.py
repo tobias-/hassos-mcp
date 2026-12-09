@@ -163,3 +163,67 @@ class Transfers:
             perform,
             enabled=self.settings.api_writes_enabled,
         )
+
+    def propose_download(self, path, filename, params):
+        req = self.api.validate({"method": "GET", "path": path, "params": params})
+        spec = {"filename": leaf(filename), "request": req}
+        return self.api.reviews.propose(
+            {
+                "kind": "ha_download",
+                "origin": self.settings.ha_url,
+                "after": spec,
+                "effects": "Save this HA API response in the transfer outbox. Backups and archives can contain credentials. Existing files are preserved. Inspect the chosen endpoint before approval.",
+            }
+        )
+
+    async def apply_download(self, proposal_id, approved_digest, transfer):
+        async def perform(p):
+            spec = p["after"]
+            if transfer != spec or p["origin"] != self.settings.ha_url:
+                raise ValueError("Transfer or HA origin differs from the proposal")
+            req = self.api.validate(spec["request"])
+            directory = self.directory("outbox")
+            target = directory / leaf(spec["filename"])
+            if target.exists():
+                raise ValueError("Output filename is already in use")
+            sha = hashlib.sha256()
+            size = 0
+            async with asyncio.timeout(300), self.client() as client:
+                async with client.stream(
+                    "GET",
+                    self.settings.ha_url + req["path"],
+                    params=req["params"],
+                    headers={"Accept-Encoding": "identity"},
+                ) as response:
+                    if response.status_code >= 300:
+                        raise HAError(response.status_code)
+                    mime = response.headers.get("content-type", "").split(";")[0]
+                    if mime.startswith("text/") or mime == "application/json":
+                        raise ValueError(
+                            "Expected a binary download; HA returned text/JSON"
+                        )
+                    with tempfile.NamedTemporaryFile(dir=directory) as tmp:
+                        async for part in response.aiter_bytes(chunk_size=256 * 1024):
+                            size += len(part)
+                            if size > MAX_BYTES:
+                                raise ValueError("Download exceeds 256 MiB")
+                            tmp.write(part)
+                            sha.update(part)
+                        tmp.flush()
+                        os.fsync(tmp.fileno())
+                        os.link(tmp.name, target)
+            return {
+                "filename": target.name,
+                "directory": "outbox",
+                "content_type": mime,
+                "size": size,
+                "sha256": sha.hexdigest(),
+            }
+
+        return await self.api.reviews.apply(
+            proposal_id,
+            approved_digest,
+            "ha_download",
+            perform,
+            enabled=self.settings.api_writes_enabled,
+        )
