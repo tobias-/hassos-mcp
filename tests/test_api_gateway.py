@@ -347,3 +347,42 @@ async def test_http_images_json_text_empty_redirects_and_no_retry(gateway, monke
     with pytest.raises(HAError, match="302"):
         await gateway.read(rest("/api/config"))
     assert len(calls) == 5
+
+
+async def test_known_subscription_read_and_unknown_requires_review(gateway):
+    request = {
+        **ws("subscribe_entities", entity_ids=["sensor.a"]),
+        "observe_seconds": 1,
+        "max_events": 5,
+    }
+    gateway.ha.ws_observe.return_value = {
+        "events": [{"access_token": "hidden", "value": 4}],
+        "ended_by": "duration",
+    }
+    result = await gateway.read(request)
+    assert result["data"]["events"][0]["access_token"] == "<secret>"
+    gateway.ha.ws_observe.assert_awaited_once_with(
+        "subscribe_entities", {"entity_ids": ["sensor.a"]}, 1, 5
+    )
+    request["command"] = "custom/subscribe_and_operate"
+    with pytest.raises(ValueError, match="Approval required"):
+        await gateway.read(request)
+    proposal = gateway.propose(request)
+    result = await gateway.apply(proposal["proposal_id"], proposal["digest"], request)
+    assert result["status"] == "applied"
+    assert gateway.ha.ws_observe.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "seconds,max_events",
+    [(0, 10), (21, 10), (-1, 10), (1, 0), (1, 101), (True, 1), (1, False), (1.5, 10)],
+)
+def test_invalid_observation_cannot_contact_server(seconds, max_events):
+    with pytest.raises(ValueError):
+        normalize(
+            {
+                **ws("subscribe_events"),
+                "observe_seconds": seconds,
+                "max_events": max_events,
+            }
+        )

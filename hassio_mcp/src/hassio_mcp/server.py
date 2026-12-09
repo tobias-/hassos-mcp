@@ -165,7 +165,7 @@ def build_server(settings=None, ha=None):
         limit: int = 100,
         max_edge: int = 1280,
     ):
-        """Read the HA REST or WebSocket API using the server-enforced policy. Returns redacted JSON/text or actual camera image content. Use ha_api_policy for request format. select is a JSON Pointer; offset/limit slice selected arrays, not upstream queries. Unknown requests require ha_api_propose even for GET. No writes or arbitrary URLs."""
+        """Read the HA REST or WebSocket API using the server-enforced policy. Returns redacted JSON/text or actual camera image content. WebSocket subscriptions use observe_seconds=1–20, max_events=1–100 in request; session closes automatically. Use ha_api_policy for request format. select is a JSON Pointer; offset/limit slice selected arrays, not upstream queries. Unknown requests require ha_api_propose even for GET. No writes or arbitrary URLs."""
         return await api.read(request, select, offset, limit, max_edge)
 
     @mcp.tool(annotations=CONTROL)

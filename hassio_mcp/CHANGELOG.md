@@ -1,3 +1,8 @@
+# 0.30.0
+
+- Add bounded WebSocket event/entity observations and reviewed custom subscriptions through the general API gateway, with explicit timeout/count/size/disconnection outcomes and automatic session cleanup.
+- Preserve pre-acknowledgment events without treating a rejected subscription as successful. No background monitor, automatic reconnect or physical-connectivity inference.
+
 # 0.29.0
 
 - Add a general Home Assistant REST/WebSocket gateway: recognized reads, direct routine light/automation controls, and exact human-approved requests for all other/unknown operations.

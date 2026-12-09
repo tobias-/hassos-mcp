@@ -6,7 +6,8 @@ import sys
 CHECK = r"""
 import asyncio, io, json, tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
+import httpx
 from PIL import Image
 from hassio_mcp.cameras import image_result
 from hassio_mcp.config import Settings
@@ -44,6 +45,23 @@ async def main():
             result=await server.call_tool('camera_snapshot',{'entity_id':'camera.fixture','max_edge':128})
             content=result[0] if isinstance(result,tuple) else result
             assert any(item.type=='image' and item.mimeType=='image/jpeg' for item in content)
+        # Exercise the general API through the actual MCP content conversion,
+        # including HTTP decoding/redaction and generic image responses.
+        original_client=httpx.AsyncClient
+        def response(request):
+            assert request.headers['Authorization']=='Bearer fixture-ha-token'
+            if request.url.path.startswith('/api/camera_proxy/'):
+                return httpx.Response(200,content=blob.getvalue(),headers={'content-type':'image/jpeg'})
+            return httpx.Response(200,json={'access_token':'fixture-hidden-token','value':42})
+        api_settings=Settings(data_dir=root/'api',ha_token='fixture-ha-token')
+        with patch('httpx.AsyncClient',lambda **kw:original_client(transport=httpx.MockTransport(response),**kw)):
+            api_server=build_server(api_settings)
+            result=await api_server.call_tool('ha_api_read',{'request':{'path':'/api/camera_proxy/camera.fixture'},'max_edge':128})
+            content=result[0] if isinstance(result,tuple) else result
+            assert any(item.type=='image' and item.mimeType=='image/jpeg' for item in content)
+            result=await api_server.call_tool('ha_api_read',{'request':{'path':'/api/config'}})
+            content=result[0] if isinstance(result,tuple) else result
+            assert '<secret>' in content[0].text and 'fixture-hidden-token' not in content[0].text
         print('Native promtool rejection/acceptance, credential-preserving approved file patch/restore, and MCP image content passed')
 asyncio.run(main())
 """

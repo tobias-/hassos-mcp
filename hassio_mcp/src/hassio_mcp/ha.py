@@ -2,11 +2,13 @@ import asyncio
 import json
 import os
 import re
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from urllib.parse import quote
 
 import httpx
 from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed
 
 from .config import Settings, validate_url
 
@@ -122,7 +124,8 @@ class HomeAssistant:
             except httpx.HTTPError:
                 raise HAError("transport") from None
 
-    async def ws(self, command: str, **params):
+    @asynccontextmanager
+    async def ws_session(self):
         if not self.settings.ha_token:
             raise ValueError("HA_TOKEN is not configured")
         url = (
@@ -132,10 +135,10 @@ class HomeAssistant:
             + "/api/websocket"
         )
         kwargs = {"ssl": self.settings.tls()} if url.startswith("wss:") else {}
-        async with asyncio.timeout(30):
-            async with HAWebSocketConnect(
-                url, max_size=MAX_RESPONSE, proxy=None, **kwargs
-            ) as ws:
+        async with HAWebSocketConnect(
+            url, max_size=MAX_RESPONSE, proxy=None, close_timeout=2, **kwargs
+        ) as ws:
+            async with asyncio.timeout(25):
                 if json.loads(await ws.recv()).get("type") != "auth_required":
                     raise HAError("unexpected authentication handshake")
                 await ws.send(
@@ -143,15 +146,84 @@ class HomeAssistant:
                 )
                 if json.loads(await ws.recv()).get("type") != "auth_ok":
                     raise HAError("authentication")
-                await ws.send(json.dumps({"id": 1, "type": command, **params}))
-                while True:
-                    message = json.loads(await ws.recv())
-                    if message.get("id") == 1:
-                        if not message.get("success"):
-                            raise HAError(
-                                message.get("error", {}).get("code", "websocket")
-                            )
-                        return message.get("result")
+            yield ws
+
+    async def ws(self, command: str, **params):
+        if {"id", "type"} & params.keys():
+            raise ValueError("WebSocket protocol id/type cannot be overridden")
+        async with asyncio.timeout(30), self.ws_session() as ws:
+            await ws.send(json.dumps({"id": 1, "type": command, **params}))
+            while True:
+                message = json.loads(await ws.recv())
+                if message.get("id") == 1 and message.get("type", "result") == "result":
+                    if not message.get("success"):
+                        raise HAError(message.get("error", {}).get("code", "websocket"))
+                    return message.get("result")
+
+    async def ws_observe(self, command, parameters, seconds, max_events):
+        """Collect one bounded subscription; closing the session removes it in HA."""
+        if not 1 <= seconds <= 20 or not 1 <= max_events <= 100:
+            raise ValueError("Observe for 1–20 seconds and at most 1–100 events")
+        if {"id", "type"} & parameters.keys():
+            raise ValueError("WebSocket protocol id/type cannot be overridden")
+        started = datetime.now(UTC).isoformat()
+        events, initial, used = [], None, 0
+        reason = "duration"
+        async with asyncio.timeout(30 + seconds), self.ws_session() as ws:
+            await ws.send(json.dumps({"id": 1, "type": command, **parameters}))
+            # Events may arrive before the acknowledgment; retain them, but never
+            # call an unacknowledged or rejected subscription successful.
+            deadline = asyncio.get_running_loop().time() + 25
+            acknowledged = False
+            while True:
+                try:
+                    async with asyncio.timeout_at(deadline):
+                        raw = await ws.recv()
+                except TimeoutError:
+                    if not acknowledged:
+                        raise HAError("subscription acknowledgment timed out") from None
+                    break
+                except ConnectionClosed:
+                    if not acknowledged:
+                        raise HAError(
+                            "subscription closed before acknowledgment"
+                        ) from None
+                    reason = "disconnected"
+                    break
+                message = json.loads(raw)
+                if message.get("id") != 1:
+                    continue
+                used += len(raw.encode() if isinstance(raw, str) else raw)
+                if used > 192 * 1024:
+                    if not acknowledged:
+                        raise ValueError(
+                            "Subscription exceeds output budget before acknowledgment; narrow selection"
+                        )
+                    reason = "byte_limit"
+                    break
+                if message.get("type") == "result":
+                    if not message.get("success"):
+                        raise HAError(message.get("error", {}).get("code", "websocket"))
+                    if not acknowledged:
+                        initial = message.get("result")
+                        acknowledged = True
+                        deadline = asyncio.get_running_loop().time() + seconds
+                elif message.get("type") == "event":
+                    if len(events) < max_events:
+                        events.append(message.get("event"))
+                if acknowledged and len(events) >= max_events:
+                    reason = "max_events"
+                    break
+        return {
+            "initial_result": initial,
+            "events": events,
+            "ended_by": reason,
+            "started_at": started,
+            "finished_at": datetime.now(UTC).isoformat(),
+            "requested_seconds": seconds,
+            "max_events": max_events,
+            "note": "Bounded observation only; session closed automatically. Empty events do not prove inactivity, connectivity or complete coverage. Not a persistent monitor or RF capture.",
+        }
 
     async def states(self):
         return await self.request("GET", "/api/states")

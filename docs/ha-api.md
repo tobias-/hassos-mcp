@@ -56,6 +56,16 @@ REST query parameters go in `params`, not the path. WebSocket fields go in `para
 
 ## Results, failures and limits
 
+### Bounded event observation
+
+Use `ha_api_read` with a WebSocket subscription and a bounded observation window:
+
+```json
+{"transport":"websocket","command":"subscribe_events","parameters":{"event_type":"state_changed"},"observe_seconds":10,"max_events":30}
+```
+
+For entity updates, use `subscribe_entities` with `parameters: {"entity_ids":["sensor.example"]}`. HA decides which events/entities your token may read. These two subscriptions are recognized reads. Other integration-specific subscription commands use the same request shape through proposal/approval. `observe_seconds` must be 1–20; `max_events` 1–100. The connection closes after the time, count or 192 KiB collection limit. Results identify the stop reason, initial response and received events. Quiet periods are successful empty observations, not proof that a device is offline. Disconnections are labeled and no reconnect/retry occurs. There is no persistent background monitor.
+
 Reads return credential-redacted JSON/text or real MCP image content. `select` is an optional JSON Pointer into the response; `offset`/`limit` page a selected array after retrieval. These are output controls: pass the API's native query/filter/pagination arguments to limit work in HA. Data may change between calls. Redaction happens before selection so selecting a credential field cannot bypass it.
 
 Requests are limited to 64 KiB, responses to 8 MiB, and returned JSON/text to 256 KiB. Camera images are bounded and normalized using the existing snapshot path (max edge 2048, 20 megapixels input, 2 MiB output). Retrieval time is not guaranteed exposure time. Credential fields, known credentials and token-bearing URLs are masked; arbitrary unlabeled secrets in prose cannot be reliably detected. Credential-bearing request payloads and `<secret>` placeholders are not forwarded. Supply credentials through private configuration/UI instead.

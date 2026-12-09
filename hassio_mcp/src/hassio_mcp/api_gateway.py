@@ -20,10 +20,12 @@ from .ha import HAError, entity
 from .integrations import bounded, redact
 from .privacy import ensure_no_credentials
 
-POLICY_VERSION = 1
+POLICY_VERSION = 2
 MAX_INPUT = 64 * 1024
 MAX_RESPONSE = 8 * 1024 * 1024
 WS_READS = {
+    "subscribe_events",
+    "subscribe_entities",
     "get_states",
     "get_config",
     "get_services",
@@ -130,8 +132,16 @@ def normalize(request):
             "body": body,
         }
     if transport == "websocket":
-        if request.keys() - {"transport", "command", "parameters"}:
-            raise ValueError("WebSocket accepts transport, command, parameters")
+        if request.keys() - {
+            "transport",
+            "command",
+            "parameters",
+            "observe_seconds",
+            "max_events",
+        }:
+            raise ValueError(
+                "WebSocket accepts transport, command, parameters, observe_seconds, max_events"
+            )
         command = request.get("command")
         if not isinstance(command, str) or not re.fullmatch(
             r"[a-zA-Z0-9_/-]{1,200}", command
@@ -156,7 +166,26 @@ def normalize(request):
             raise ValueError(
                 "Authentication and connection lifecycle are managed by the server"
             )
-        return {"transport": "websocket", "command": command, "parameters": parameters}
+        seconds, max_events = (
+            request.get("observe_seconds", 0),
+            request.get("max_events", 100),
+        )
+        if (
+            type(seconds) is not int
+            or not 0 <= seconds <= 20
+            or type(max_events) is not int
+            or not 1 <= max_events <= 100
+        ):
+            raise ValueError("observe_seconds must be 0–20 and max_events 1–100")
+        if command in {"subscribe_events", "subscribe_entities"} and seconds == 0:
+            raise ValueError("Use observe_seconds 1–20 for subscriptions")
+        return {
+            "transport": "websocket",
+            "command": command,
+            "parameters": parameters,
+            "observe_seconds": seconds,
+            "max_events": max_events,
+        }
     raise ValueError("transport must be rest or websocket")
 
 
@@ -291,7 +320,7 @@ class APIGateway:
             "unknown_operations": "Accessible through ha_api_propose then ha_api_apply; never inferred safe from GET or a get/list prefix.",
             "client_setup": "Set ha_api_apply to Ask every time. Only ha_api_control may have remembered approval for the listed controls. MCP annotations are hints, not proof of a human click.",
             "scope": "Configured HA origin and its existing identity. REST /api/ and WebSocket commands, including custom integrations and Supervisor proxy where HA permits. No new HA privileges or external service credentials.",
-            "limits": "64 KiB JSON requests; 8 MiB responses; 256 KiB text/JSON output; normalized JPEG/PNG/WebP snapshots. No arbitrary headers, URLs, credential-bearing requests, multipart uploads or binary archive downloads. One-shot WebSocket commands close their session.",
+            "limits": "64 KiB JSON requests; 8 MiB responses; 256 KiB text/JSON output; normalized JPEG/PNG/WebP snapshots. No arbitrary headers, URLs, credential-bearing requests, multipart uploads or binary archive downloads. WebSocket observe_seconds=1–20 collects at most max_events=1–100 and 192 KiB; session closes automatically. Unknown subscription commands still require review.",
             "discovery": "Read /api/services or get_services for live action schemas; get_config for loaded components. HA does not publish a universal REST/WebSocket endpoint registry. Unknown endpoints can still be proposed.",
         }
         if request is not None:
@@ -443,7 +472,15 @@ class APIGateway:
         audit_id = self.audit_start(req, category, proposal_id)
         try:
             if req["transport"] == "websocket":
-                data = await self.ha.ws(req["command"], **req["parameters"])
+                if req["observe_seconds"]:
+                    data = await self.ha.ws_observe(
+                        req["command"],
+                        req["parameters"],
+                        req["observe_seconds"],
+                        req["max_events"],
+                    )
+                else:
+                    data = await self.ha.ws(req["command"], **req["parameters"])
                 result = bounded(
                     {
                         "data": select_result(

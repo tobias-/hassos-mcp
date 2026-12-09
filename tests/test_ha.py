@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import httpx
@@ -100,3 +101,88 @@ async def test_websocket_redirect_never_receives_ha_credentials():
             with pytest.raises(InvalidStatus):
                 await ha.ws("get_config")
     assert not contacted
+
+
+@pytest.mark.parametrize(
+    "mode,ended_by",
+    [
+        ("events", "max_events"),
+        ("quiet", "duration"),
+        ("big", "byte_limit"),
+        ("close", "disconnected"),
+    ],
+)
+async def test_real_bounded_subscription_closes_connection(mode, ended_by):
+    closed = asyncio.Event()
+    observed = []
+
+    async def handler(ws):
+        try:
+            await ws.send(json.dumps({"type": "auth_required"}))
+            auth = json.loads(await ws.recv())
+            assert auth["access_token"] == "private-token"
+            await ws.send(json.dumps({"type": "auth_ok"}))
+            cmd = json.loads(await ws.recv())
+            observed.append(cmd)
+            await ws.send(
+                json.dumps({"id": 1, "type": "result", "success": True, "result": None})
+            )
+            if mode == "events":
+                for n in range(3):
+                    await ws.send(
+                        json.dumps({"id": 1, "type": "event", "event": {"n": n}})
+                    )
+            if mode == "big":
+                await ws.send(
+                    json.dumps({"id": 1, "type": "event", "event": "x" * (200 * 1024)})
+                )
+            if mode == "close":
+                await ws.close()
+            await ws.wait_closed()
+        finally:
+            closed.set()
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        ha = HomeAssistant(
+            Settings(ha_url=f"http://127.0.0.1:{port}", ha_token="private-token")
+        )
+        result = await ha.ws_observe(
+            "subscribe_events", {"event_type": "state_changed"}, 1, 2
+        )
+        await asyncio.wait_for(closed.wait(), 2)
+    assert result["ended_by"] == ended_by
+    assert len(result["events"]) == (2 if mode == "events" else 0)
+    assert observed == [
+        {"id": 1, "type": "subscribe_events", "event_type": "state_changed"}
+    ]
+
+
+async def test_subscription_rejection_does_not_report_success():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "auth_required"}))
+        await ws.recv()
+        await ws.send(json.dumps({"type": "auth_ok"}))
+        await ws.recv()
+        await ws.send(
+            json.dumps({"id": 1, "type": "event", "event": {"not": "acknowledgment"}})
+        )
+        await ws.send(
+            json.dumps(
+                {
+                    "id": 1,
+                    "type": "result",
+                    "success": False,
+                    "error": {"code": "not_allowed"},
+                }
+            )
+        )
+        await ws.wait_closed()
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        ha = HomeAssistant(
+            Settings(ha_url=f"http://127.0.0.1:{port}", ha_token="private-token")
+        )
+        with pytest.raises(HAError, match="not_allowed"):
+            await ha.ws_observe("subscribe_events", {}, 1, 10)

@@ -64,6 +64,9 @@ async def check_images(images, directory):
             assert initialized.serverInfo.version == expected_version
             tools = {tool.name: tool for tool in (await session.list_tools()).tools}
             for name in (
+                "ha_api_policy",
+                "ha_api_read",
+                "ha_api_audit",
                 "external_services",
                 "inspect_integration",
                 "integration_diagnostics",
@@ -85,6 +88,31 @@ async def check_images(images, directory):
                 "read_service_config",
             ):
                 assert tools[name].annotations.readOnlyHint is True
+            assert tools["ha_api_control"].annotations.readOnlyHint is False
+            assert tools["ha_api_apply"].annotations.destructiveHint is True
+            result = await session.call_tool(
+                "ha_api_policy", {"request": {"path": "/api/new_integration/action"}}
+            )
+            assert json.loads(result.content[0].text)["classification"] == "review"
+            result = await session.call_tool(
+                "ha_api_read",
+                {
+                    "request": {
+                        "method": "POST",
+                        "path": "/api/services/homeassistant/restart",
+                    }
+                },
+            )
+            assert result.isError and "Approval required" in result.content[0].text
+            result = await session.call_tool(
+                "ha_api_apply",
+                {
+                    "proposal_id": "fake",
+                    "approved_digest": "fake",
+                    "request": {"path": "/api/config"},
+                },
+            )
+            assert result.isError and "disabled" in result.content[0].text
             for name in (
                 "apply_template_helper",
                 "apply_dashboard_card",
