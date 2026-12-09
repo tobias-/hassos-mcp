@@ -484,7 +484,7 @@ class ESPHome:
                 "writeback_safe": not redacted,
                 "sha256_scope": "original_file_bytes",
                 "warnings": [
-                    "Inline credentials were replaced with <secret>. This is a display-only copy, not the original YAML: formatting may change and comments are omitted. Do not write this content back or use it as a replacement proposal. Move inline credentials to secrets.yaml locally and read again before editing. The SHA-256 and size refer to the original file, not this redacted view."
+                    "Inline credentials were replaced with <secret>. This is a display-only copy, not the original YAML: formatting may change and comments are omitted. Do not write this content back or use it as a replacement proposal. Use esphome_propose_section for unrelated non-secret component edits. The SHA-256 and size refer to the original file, not this redacted view."
                 ]
                 if redacted
                 else [],

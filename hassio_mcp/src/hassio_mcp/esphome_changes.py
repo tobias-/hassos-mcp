@@ -36,7 +36,7 @@ class ESPHomeChanges:
         original = require(self.runtime.files.get_config(device))
         name = original["device"]
         with self.runtime.files.directory() as fd:
-            raw, source, _ = self.runtime.files.read(fd, name)
+            _, source, _ = self.runtime.files.read(fd, name)
         if sha(source) != expected_sha256:
             raise ESPHomeError("CONFIG_CONFLICT", "Source changed; read it again.")
         doc = parse(source)
@@ -174,8 +174,20 @@ class ESPHomeChanges:
 
     @public_errors
     async def validate_proposal(self, proposal_id):
-        proposal = self.proposal(proposal_id)
-        _, snapshot = self.runtime.snapshot(proposal["device"], proposal["after"])
+        try:
+            proposal = self.reviews.status(proposal_id)
+        except ValueError:
+            raise ESPHomeError("CONFIG_CONFLICT", "Unknown proposal") from None
+        if proposal["kind"] == "esphome_section":
+            _, _, snapshot, _, _ = self.section_candidate(
+                proposal["device"], proposal["section"], proposal["expected_sha256"]
+            )
+        elif proposal["kind"] == "esphome_config":
+            _, snapshot = self.runtime.snapshot(proposal["device"], proposal["after"])
+        else:
+            raise ESPHomeError(
+                "ACCESS_DENIED", "Expected an ESPHome configuration proposal"
+            )
         if snapshot_digest(snapshot) != proposal["snapshot_sha256"]:
             raise ESPHomeError(
                 "CONFIG_CONFLICT", "Proposal secrets changed; create a fresh proposal."
