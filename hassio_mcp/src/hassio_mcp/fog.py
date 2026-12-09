@@ -185,6 +185,11 @@ class Fog:
                     b < a for a, b in zip(readings, readings[1:])
                 ):
                     raise ValueError("Rain counter reset or unavailable")
+                first = datetime.fromisoformat(
+                    samples[0].get("last_updated") or samples[0]["last_changed"]
+                )
+                if first > end - timedelta(minutes=55):
+                    raise ValueError("Insufficient rain counter history")
                 values["rain_rate"] = readings[-1] - readings[0]
             if key == "rain_rate":
                 values[key] = max(float(x["state"]) for x in samples)
