@@ -320,7 +320,7 @@ class APIGateway:
             "unknown_operations": "Accessible through ha_api_propose then ha_api_apply; never inferred safe from GET or a get/list prefix.",
             "client_setup": "Set ha_api_apply to Ask every time. Only ha_api_control may have remembered approval for the listed controls. MCP annotations are hints, not proof of a human click.",
             "scope": "Configured HA origin and its existing identity. REST /api/ and WebSocket commands, including custom integrations and Supervisor proxy where HA permits. No new HA privileges or external service credentials.",
-            "limits": "64 KiB JSON requests; 8 MiB responses; 256 KiB text/JSON output; normalized JPEG/PNG/WebP snapshots. No arbitrary headers, URLs, credential-bearing requests, multipart uploads or binary archive downloads. WebSocket observe_seconds=1–20 collects at most max_events=1–100 and 192 KiB; session closes automatically. Unknown subscription commands still require review.",
+            "limits": "64 KiB JSON requests; 8 MiB responses; 256 KiB text/JSON output; normalized JPEG/PNG/WebP snapshots. Use ha_propose_upload/download for binary transfers and camera_stream_open for continuous MJPEG. WebSocket observe_seconds=1–20 collects at most max_events=1–100 and 192 KiB; session closes automatically. Unknown subscription commands still require review.",
             "discovery": "Read /api/services or get_services for live action schemas; get_config for loaded components. HA does not publish a universal REST/WebSocket endpoint registry. Unknown endpoints can still be proposed.",
         }
         if request is not None:
@@ -552,7 +552,7 @@ class APIGateway:
                         data = raw.decode("utf-8", "replace")
                     else:
                         raise ValueError(
-                            "Unsupported response media; use JSON/text or a still image, not archives/video streams"
+                            "Use ha_propose_download for archives or camera_stream_open for MJPEG"
                         )
                     return bounded(
                         {

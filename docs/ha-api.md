@@ -19,7 +19,7 @@ The direct light path accepts routine brightness/color/transition fields and exp
 ## Enable and refresh
 
 1. Update the add-on and refresh its tool list in ChatGPT. Check that `ha_api_policy`, `ha_api_read`, `ha_api_control`, `ha_api_propose`, `ha_api_apply`, and `ha_api_audit` appear.
-2. Set **ha_api_apply → Ask every time** in the ChatGPT client. Keep all existing configuration/firmware apply tools on Ask every time too. You may remember approval for `ha_api_control` if you want the listed routine controls without prompts.
+2. Set **ha_api_apply**, **ha_apply_upload**, and **ha_apply_download** to **Ask every time** in the ChatGPT client. Keep all existing configuration/firmware apply tools on Ask every time too. You may remember approval for `ha_api_control` if you want the listed routine controls without prompts.
 3. Enable **Allow reviewed Home Assistant API requests and routine light controls** (`allow_ha_api_writes`) in the add-on, or `ALLOW_HA_API_WRITES=true` in Compose. Save/restart. Reads and existing automation controls do not require this switch. Existing specialized write switches remain independent.
 
 MCP annotations are hints. The server binds approvals to an immutable request, digest, HA origin, policy version and 30-minute expiry, and consumes each proposal once. It **cannot independently prove a human clicked approval**. The client must enforce confirmation. `ha_api_apply` repeats the complete reviewed request in its arguments so the confirmation dialog need not show only opaque IDs.
@@ -70,10 +70,24 @@ Reads return credential-redacted JSON/text or real MCP image content. `select` i
 
 Requests are limited to 64 KiB, responses to 8 MiB, and returned JSON/text to 256 KiB. Camera images are bounded and normalized using the existing snapshot path (max edge 2048, 20 megapixels input, 2 MiB output). Retrieval time is not guaranteed exposure time. Credential fields, known credentials and token-bearing URLs are masked; arbitrary unlabeled secrets in prose cannot be reliably detected. Credential-bearing request payloads and `<secret>` placeholders are not forwarded. Supply credentials through private configuration/UI instead.
 
-General access means API coverage, **not unrestricted host/filesystem access**: HA permissions still apply, Supervisor proxy access may require admin privileges, and external services such as Frigate recordings still need their own adapter/profile if HA does not expose them. No arbitrary headers/hosts, multipart uploads, archive downloads or video streaming are provided. One-shot WebSocket calls close their session; persistent streaming is not a background runtime.
+General access means API coverage, **not unrestricted host/filesystem access**: HA permissions still apply, Supervisor proxy access may require admin privileges, and external services such as Frigate recordings still need their own adapter/profile if HA does not expose them. Use the dedicated transfer and camera stream tools below for binary media. One-shot WebSocket calls close their session; persistent streaming is not a background runtime.
 
 Generic proposals show the exact request and its possible effects. They do not compute target configuration diffs, discover every dependent device, test arbitrary integration semantics, capture target state for staleness checks, or automatically back up/restore it. Prefer specialized editors when those guarantees are needed. Generic API access intentionally permits broader reviewed changes than the specialized file allowlists.
 
 `ha_api_audit` persists request hashes, classification, timestamps, proposal IDs and outcomes without response/request bodies. Exact reviewed requests remain in the private review store. Inspect `management_change_status` after an interrupted apply. A network error or oversized response after a write can mean it already executed. No automatic retries or rollback; a fresh proposal is required after a consumed/uncertain request.
 
 References: [HA REST API](https://developers.home-assistant.io/docs/api/rest/), [HA WebSocket API](https://developers.home-assistant.io/docs/api/websocket/), [ChatGPT custom MCP setup and permissions](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+
+## Files and archives
+
+On HAOS, place the source file under `/share/hassio-mcp-transfers/inbox/`. In Compose, bind a private directory to `/share/hassio-mcp-transfers` with read/write access for container UID 10001. The operator controls the contents of the transfer directory. Its inbox and outbox must be ordinary directories. Files may be up to 256 MiB.
+
+Call `ha_propose_upload(filename="sample.jpg")` for Home Assistant's multipart `POST /api/file_upload`. For another HA endpoint, supply its relative API path, method, file field, optional text fields and query parameters. Review the endpoint, source filename, size and SHA-256. After acceptance, pass the proposal ID, digest and exact `after` object as `transfer` to `ha_apply_upload`. The server verifies the bytes again before sending. A successful HA file upload returns a file ID for the receiving integration.
+
+For a binary archive use `ha_propose_download(path="/api/backup/download/BACKUP_ID", filename="backup.tar")` with the actual endpoint and ID supported by your HA version. After approval, `ha_apply_download` writes into `outbox/` and returns the byte count and hash. An existing destination is preserved. The archive stays on your host and retains any original encryption. Both apply tools use the broad API writes switch and require client confirmation.
+
+## ESPHome stills and live camera frames
+
+Call `esphome_cameras` to discover cameras exposed by the ESPHome integration. Pass a listed entity ID, device ID or unique device name to `esphome_camera_snapshot`. Home Assistant uses its existing device connection to retrieve a still. The MCP returns JPEG image content with the dimensions and retrieval time.
+
+For continuous MJPEG, call `camera_stream_open(entity_id="camera.example")`, then `camera_stream_frame(stream_id=...)`. Each frame includes a sequence number. Pass it as `after_sequence` to wait for a later image from the same upstream connection. `camera_stream_close` disconnects. The MCP client receives individual images on demand. Handles belong to the running MCP session, with up to three streams and a 60-second idle timeout. A client opening a fresh session must open a new stream handle.

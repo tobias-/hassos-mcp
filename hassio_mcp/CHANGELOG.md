@@ -1,3 +1,7 @@
+# 0.31.0
+
+- Add reviewed multipart uploads and binary archive downloads, continuous MJPEG frame access, and ESPHome camera discovery and snapshots. Configure both new transfer apply tools to ask every time.
+
 # 0.30.0
 
 - Add bounded WebSocket event/entity observations and reviewed custom subscriptions through the general API gateway, with explicit timeout/count/size/disconnection outcomes and automatic session cleanup.
