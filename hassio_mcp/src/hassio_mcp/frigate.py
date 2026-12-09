@@ -126,8 +126,13 @@ class Frigate:
         except ValueError as exc:
             message = str(exc)
             if "HTTP 404" in message:
+                stats = await self.services.request(profile, "/api/stats")
+                if camera not in stats.get("cameras", {}):
+                    raise ValueError(
+                        "Camera unavailable on this Frigate instance"
+                    ) from None
                 raise ValueError(
-                    "No retained frame at the requested time (or the configured camera no longer exists)"
+                    "No recording retained for this camera at the requested time"
                 ) from None
             if "HTTP 401" in message or "HTTP 403" in message:
                 raise ValueError("Frigate authorization failed") from None
