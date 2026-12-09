@@ -32,6 +32,7 @@ from .review import ReviewStore
 from .service_config import ServiceConfig
 from .snmp import SNMP
 from .suggestions import Suggestions
+from .transfers import Transfers
 from .wled import read_wled
 
 try:
@@ -75,6 +76,7 @@ def build_server(settings=None, ha=None):
     dependencies = Dependencies(ha, settings)
     reviews = ReviewStore(settings)
     api = APIGateway(settings, ha, reviews)
+    transfers = Transfers(api)
     postgres = Postgres(settings, reviews)
     diagnostics = Diagnostics(settings, ha, reviews)
     services = ExternalServices(settings)
@@ -151,6 +153,27 @@ def build_server(settings=None, ha=None):
     # FastMCP 1.30 does not expose a version constructor argument. Set the
     # underlying server's version so initialize reports our release, not the SDK.
     mcp._mcp_server.version = PLUGIN_VERSION
+
+    @mcp.tool(annotations=PROPOSE)
+    async def ha_propose_upload(
+        filename: str,
+        path: str = "/api/file_upload",
+        field: str = "file",
+        fields: dict | None = None,
+        method: str = "POST",
+        params: dict | None = None,
+    ) -> dict:
+        """Review a multipart file upload from the transfer inbox. Show the destination, form fields, filename, size and digest, and wait for human acceptance."""
+        return await transfers.propose_upload(
+            filename, path, field, fields or {}, method, params or {}
+        )
+
+    @mcp.tool(annotations=WRITE)
+    async def ha_apply_upload(
+        proposal_id: str, approved_digest: str, transfer: dict
+    ) -> dict:
+        """Ask every time. Upload exactly the approved proposal's after object with verified file bytes. Inspect HA before retrying an uncertain upload."""
+        return await transfers.apply_upload(proposal_id, approved_digest, transfer)
 
     @mcp.tool(annotations=READ)
     def ha_api_policy(request: dict | None = None) -> dict:
