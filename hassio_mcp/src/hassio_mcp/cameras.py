@@ -69,6 +69,41 @@ class Cameras:
     def __init__(self, settings, ha):
         self.settings, self.ha = settings, ha
 
+    async def esphome_cameras(self):
+        entities, devices = await asyncio.gather(
+            self.ha.ws("config/entity_registry/list"),
+            self.ha.ws("config/device_registry/list"),
+        )
+        names = {
+            row["id"]: row.get("name_by_user") or row.get("name") for row in devices
+        }
+        return [
+            {
+                "entity_id": row["entity_id"],
+                "device_id": row.get("device_id"),
+                "device_name": names.get(row.get("device_id")),
+                "disabled": bool(row.get("disabled_by")),
+            }
+            for row in entities
+            if row.get("platform") == "esphome"
+            and row["entity_id"].startswith("camera.")
+        ]
+
+    async def esphome_snapshot(self, device, max_edge):
+        rows = [
+            row
+            for row in await self.esphome_cameras()
+            if device
+            and device in (row["entity_id"], row["device_id"], row["device_name"])
+        ]
+        if len(rows) != 1:
+            raise ValueError(
+                "Select one ESPHome camera entity from esphome_cameras. Device names and IDs must match exactly one camera."
+            )
+        if rows[0]["disabled"]:
+            raise ValueError("The ESPHome camera entity is disabled in Home Assistant")
+        return await self.snapshot(rows[0]["entity_id"], max_edge)
+
     async def snapshot(self, entity_id, max_edge=1280):
         entity(entity_id, "camera")
         if not 128 <= max_edge <= 2048:

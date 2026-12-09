@@ -166,6 +166,16 @@ def build_server(settings=None, ha=None):
     # underlying server's version so initialize reports our release, not the SDK.
     mcp._mcp_server.version = PLUGIN_VERSION
 
+    @mcp.tool(annotations=READ)
+    async def esphome_cameras() -> dict:
+        """Discover ESPHome camera entities and their HA device names and IDs. Disabled cameras are identified."""
+        return {"cameras": await cameras.esphome_cameras()}
+
+    @mcp.tool(annotations=READ)
+    async def esphome_camera_snapshot(device: str, max_edge: int = 1280):
+        """Read real image pixels from an ESPHome camera over Home Assistant. Select an entity ID, unique device ID or device name from esphome_cameras. No ESPHome Builder credentials required."""
+        return await cameras.esphome_snapshot(device, max_edge)
+
     @mcp.tool(annotations=PROPOSE)
     async def camera_stream_open(entity_id: str) -> dict:
         """Open a continuous MJPEG connection to one HA camera including ESPHome and wait for its first frame. Keep the handle in this MCP session."""
