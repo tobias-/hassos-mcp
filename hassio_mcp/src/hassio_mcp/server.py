@@ -5,6 +5,7 @@ from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from pydantic import BaseModel
 
 from .actions import Actions
 from .api_gateway import APIGateway
@@ -41,6 +42,24 @@ try:
     PLUGIN_VERSION = version("hassio-mcp")
 except PackageNotFoundError:
     PLUGIN_VERSION = "unknown"
+
+
+class ESPHomeConfigResult(BaseModel):
+    success: bool
+    device: str | None = None
+    filename: str | None = None
+    content: str | None = None
+    sha256: str | None = None
+    last_modified: str | None = None
+    size_bytes: int | None = None
+    redacted: bool | None = None
+    writeback_safe: bool | None = None
+    sha256_scope: str | None = None
+    warnings: list[str] | None = None
+    truncated: bool | None = None
+    coverage: str | None = None
+    error: dict | None = None
+
 
 READ = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
@@ -497,7 +516,7 @@ def build_server(settings=None, ha=None):
         return esphome.list_devices(limit, offset)
 
     @mcp.tool(annotations=READ)
-    def esphome_get_config(device: str) -> dict:
+    def esphome_get_config(device: str) -> ESPHomeConfigResult:
         """Read a discovered ESPHome configuration by filename or unique filename stem (e.g. solder-table). Returns exact original UTF-8 YAML when no inline credentials are detected. Otherwise replaces inline credential values with <secret>, sets redacted=true/writeback_safe=false and includes warnings: tell the user this is an inspection-only copy, with normalized formatting and omitted comments, never suitable for writeback. Existing !secret references remain intact and are never expanded. SHA-256 and size always describe original file bytes. Rejects unsafe paths, aliases, malformed YAML and oversized files; never silently truncates. This is source inspection, not toolchain validation or physical device status. No writes, compilation, flashing or restarts."""
         return esphome.get_config(device)
 
