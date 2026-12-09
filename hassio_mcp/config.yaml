@@ -20,6 +20,7 @@ map:
   - type: homeassistant_config
     read_only: false
 options:
+  camera_entities: []
   external_services: "[]"
   tunnel_id: ""
   openai_api_key: ""
@@ -56,6 +57,8 @@ options:
   allow_zha_debug: false
   allow_postgres_writes: false
 schema:
+  camera_entities:
+    - str
   external_services: password
   tunnel_id: str
   openai_api_key: password

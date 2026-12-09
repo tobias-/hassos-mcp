@@ -564,6 +564,22 @@ GROUPS.append(
     }
 )
 
+GROUPS[-1]["fields"].append(
+    {
+        "key": "camera_entities",
+        "name": "Allowed HA camera entities",
+        "required": False,
+        "example": "Default: []",
+        "help": "Optional restriction on camera snapshot and stream tools and direct HA camera proxy paths. Empty uses your HA identity's camera access. Frigate uses its separate profile allowlist.",
+        "links": [
+            (
+                "Camera setup",
+                "https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md",
+            )
+        ],
+    }
+)
+
 FINISH = [
     "Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.",
     "Open ChatGPT → Plugins → Add custom MCP server. Choose Connection: Tunnel and select the tunnel you created.",

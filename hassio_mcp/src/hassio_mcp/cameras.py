@@ -4,7 +4,9 @@ import asyncio
 import base64
 import io
 import json
+import time
 import warnings
+from collections import deque
 from datetime import UTC, datetime
 
 import httpx
@@ -14,9 +16,22 @@ from PIL import Image, UnidentifiedImageError
 from .ha import HAError, entity
 
 
-def image_result(raw, content_type, metadata, max_edge=1280):
-    if not 128 <= max_edge <= 2048:
-        raise ValueError("max_edge must be 128–2048 pixels.")
+class FrameBudget:
+    def __init__(self):
+        self.times = deque()
+
+    def take(self):
+        now = time.monotonic()
+        while self.times and self.times[0] <= now - 60:
+            self.times.popleft()
+        if len(self.times) >= 60:
+            raise ValueError("Camera request limit reached. Try again in one minute.")
+        self.times.append(now)
+
+
+def image_result(raw, content_type, metadata, max_edge=1280, crop=None):
+    if not 128 <= max_edge <= 4096:
+        raise ValueError("max_edge must be 128–4096 pixels.")
     if (
         content_type not in ("image/jpeg", "image/png", "image/webp")
         or len(raw) > 8 * 1024 * 1024
@@ -33,7 +48,20 @@ def image_result(raw, content_type, metadata, max_edge=1280):
                         "Image dimensions/animation exceed snapshot limits."
                     )
                 original.load()
-                frame = original.convert("RGB")
+                source_size = original.size
+                if crop is not None:
+                    if (
+                        len(crop) != 4
+                        or any(type(v) is not int for v in crop)
+                        or not 0 <= crop[0] < crop[2] <= original.width
+                        or not 0 <= crop[1] < crop[3] <= original.height
+                    ):
+                        raise ValueError(
+                            "crop must be [left, top, right, bottom] inside the original image, in pixels"
+                        )
+                    frame = original.crop(tuple(crop)).convert("RGB")
+                else:
+                    frame = original.convert("RGB")
                 frame.thumbnail((max_edge, max_edge))
                 frame.info.clear()
                 output = io.BytesIO()
@@ -45,6 +73,9 @@ def image_result(raw, content_type, metadata, max_edge=1280):
                     )
                 details = {
                     **metadata,
+                    "original_width": source_size[0],
+                    "original_height": source_size[1],
+                    "crop": crop,
                     "width": frame.width,
                     "height": frame.height,
                     "mime_type": "image/jpeg",
@@ -68,6 +99,7 @@ def image_result(raw, content_type, metadata, max_edge=1280):
 class Cameras:
     def __init__(self, settings, ha):
         self.settings, self.ha = settings, ha
+        self.budget = FrameBudget()
 
     async def esphome_cameras(self):
         entities, devices = await asyncio.gather(
@@ -104,10 +136,12 @@ class Cameras:
             raise ValueError("The ESPHome camera entity is disabled in Home Assistant")
         return await self.snapshot(rows[0]["entity_id"], max_edge)
 
-    async def snapshot(self, entity_id, max_edge=1280):
+    async def snapshot(self, entity_id, max_edge=1280, crop=None):
         entity(entity_id, "camera")
-        if not 128 <= max_edge <= 2048:
-            raise ValueError("max_edge must be 128–2048 pixels.")
+        if not 128 <= max_edge <= 4096:
+            raise ValueError("max_edge must be 128–4096 pixels.")
+        self.settings.check_camera(entity_id)
+        self.budget.take()
         await self.ha.request("GET", "/api/states/" + entity_id)
         if not self.settings.ha_token:
             raise ValueError("HA_TOKEN is not configured.")
@@ -142,6 +176,7 @@ class Cameras:
                             "note": "Latest image supplied by integration; it may be cached. fetched_at is retrieval time, not guaranteed exposure time. Camera pixels can contain private information; no camera settings changed.",
                         },
                         max_edge,
+                        crop,
                     )
         except (httpx.HTTPError, TimeoutError):
             raise ValueError("Camera snapshot unavailable or timed out.") from None

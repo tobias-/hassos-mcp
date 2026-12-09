@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from mcp.types import TextContent
 
-from .cameras import image_result
+from .cameras import FrameBudget, image_result
 from .ha import time_range
 from .integrations import bounded, name, paginate, redact
 
@@ -24,6 +24,7 @@ def timestamp(value):
 class Frigate:
     def __init__(self, services):
         self.services = services
+        self.budget = FrameBudget()
 
     def camera(self, profile, camera):
         p = self.services.profile(profile, "frigate")
@@ -109,6 +110,34 @@ class Frigate:
                 **redact(result, self.services.settings),
                 "coverage": "Retained Frigate data only; recording mode, gaps, retention and camera permissions apply. Empty results are not evidence of clear weather.",
             }
+        )
+
+    async def frame_at(self, profile, camera, at, max_edge=1280, crop=None):
+        self.camera(profile, camera)
+        when = timestamp(at)
+        self.budget.take()
+        try:
+            raw, mime = await self.services.request(
+                profile,
+                f"/api/{camera}/recordings/{when:.6f}/snapshot.jpg",
+                binary=True,
+                max_bytes=8 * 1024 * 1024,
+            )
+        except ValueError as exc:
+            message = str(exc)
+            if "HTTP 404" in message:
+                raise ValueError(
+                    "No retained frame at the requested time (or the configured camera no longer exists)"
+                ) from None
+            if "HTTP 401" in message or "HTTP 403" in message:
+                raise ValueError("Frigate authorization failed") from None
+            raise
+        return image_result(
+            raw,
+            mime,
+            {"camera": camera, "requested_at": at, "source": "frigate_recording"},
+            max_edge,
+            crop,
         )
 
     async def frames(self, profile, camera, start, end, samples=3, max_edge=1280):

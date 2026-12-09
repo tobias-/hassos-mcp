@@ -32,6 +32,7 @@ class CameraStreams:
 
     async def open(self, camera):
         entity(camera, "camera")
+        self.settings.check_camera(camera)
         if not self.settings.ha_token:
             raise ValueError("Configure HA authentication")
         if len(self.active) >= 3:

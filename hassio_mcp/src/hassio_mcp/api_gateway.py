@@ -330,6 +330,12 @@ class APIGateway:
 
     def validate(self, request):
         req = normalize(request)
+        if req["transport"] == "rest":
+            camera = re.fullmatch(
+                r"/api/camera_proxy(?:_stream)?/(camera\.[a-z0-9_]+)", req["path"]
+            )
+            if camera:
+                self.settings.check_camera(camera[1])
         ensure_no_credentials(req, self.settings)
         if redact(req, self.settings) != req or "<secret>" in canonical(req):
             raise ValueError(

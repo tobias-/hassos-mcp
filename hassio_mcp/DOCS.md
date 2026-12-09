@@ -390,6 +390,16 @@ Default: false
 
 [API policy, examples and client setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md)
 
+### Allowed HA camera entities
+
+Configuration field: `camera_entities`
+
+Optional restriction on camera snapshot and stream tools and direct HA camera proxy paths. Empty uses your HA identity's camera access. Frigate uses its separate profile allowlist.
+
+Default: []
+
+[Camera setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md)
+
 ## Save and connect
 
 1. Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.

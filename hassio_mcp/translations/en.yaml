@@ -199,3 +199,8 @@ configuration:
       run directly through ha_api_control; existing automation controls remain preauthorized. Generic requests have
       no automatic backup or rollback. The server cannot verify a ChatGPT approval click. Default: false Setup links:
       open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md'
+  camera_entities:
+    name: Allowed HA camera entities
+    description: "Optional restriction on camera snapshot and stream tools and direct HA camera proxy paths. Empty
+      uses your HA identity's camera access. Frigate uses its separate profile allowlist. Default: [] Setup links:
+      open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md"

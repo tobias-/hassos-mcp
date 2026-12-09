@@ -371,9 +371,26 @@ def build_server(settings=None, ha=None):
         return await snmp.read(profile, operation, oids, limit)
 
     @mcp.tool(annotations=READ)
-    async def camera_snapshot(entity_id: str, max_edge: int = 1280):
-        """Fetch an image from one explicitly selected HA camera entity for visual analysis. Returns actual MCP image pixels and metadata; never exposes access tokens/stream URLs. Output resized to max_edge 128–2048, metadata stripped. Retrieval time is not exposure time; integration may return cached imagery. No camera configuration changes."""
-        return await cameras.snapshot(entity_id, max_edge)
+    async def camera_snapshot(
+        entity_id: str, max_edge: int = 1280, crop: list[int] | None = None
+    ):
+        """Fetch an image from one explicitly selected HA camera entity for visual analysis. Returns actual MCP image pixels and metadata; never exposes access tokens/stream URLs. Crop original pixels using [left,top,right,bottom]. Output resized to max_edge 128–4096, metadata stripped. Retrieval time is not exposure time; integration may return cached imagery. No camera configuration changes."""
+        return (
+            await cameras.snapshot(entity_id, max_edge, crop)
+            if crop is not None
+            else await cameras.snapshot(entity_id, max_edge)
+        )
+
+    @mcp.tool(annotations=READ)
+    async def frigate_frame_at(
+        profile: str,
+        camera: str,
+        timestamp: str,
+        max_edge: int = 1280,
+        crop: list[int] | None = None,
+    ):
+        """Read a retained frame at an exact ISO timestamp; optionally crop original pixels before resizing up to 4096. Crop coordinates are [left,top,right,bottom]."""
+        return await frigate.frame_at(profile, camera, timestamp, max_edge, crop)
 
     @mcp.tool(annotations=READ)
     def frigate_cameras(profile: str) -> dict:

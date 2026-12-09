@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 @dataclass
 class Settings:
+    camera_entities: tuple[str, ...] = ()
     external_services: list[dict] = field(default_factory=list, repr=False)
     ha_url: str = "http://homeassistant.local:8123"
     ha_token: str = field(default="", repr=False)
@@ -51,6 +52,7 @@ class Settings:
     def from_env(cls):
         env = os.environ
         return cls(
+            camera_entities=tuple(json.loads(env.get("HA_CAMERA_ENTITIES", "[]"))),
             external_services=json.loads(env.get("EXTERNAL_SERVICES", "[]")),
             api_writes_enabled=env.get("ALLOW_HA_API_WRITES", "false").lower()
             == "true",
@@ -101,6 +103,10 @@ class Settings:
             influx_org=env.get("INFLUX_ORG", ""),
             influx_bucket=env.get("INFLUX_BUCKET", "homeassistant"),
         )
+
+    def check_camera(self, entity_id):
+        if self.camera_entities and entity_id not in self.camera_entities:
+            raise ValueError("Camera unavailable under the configured camera allowlist")
 
     def tls(self):
         context = ssl.create_default_context(cafile=self.ha_ca or None)
