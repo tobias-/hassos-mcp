@@ -4,6 +4,8 @@ A private MCP server for ChatGPT, running as a local HAOS app/add-on or Docker C
 
 ## Capabilities
 
+- Browse and download original files from **My media** and integration libraries. Use `media_browse` and `media_download` in ChatGPT. Larger files support chunked reads or a reviewed copy to the private outbox. [Media download setup](docs/ha-api.md#media-browser-downloads)
+
 - [Calibrate and operate the local fog detector](docs/fog.md).
 - Request original-pixel crops with `camera_snapshot` and `frigate_frame_at`. Set `camera_entities` in HAOS or `HA_CAMERA_ENTITIES` (JSON array) in Compose to restrict direct camera reads.
 - If ChatGPT only lists the older tools, use `list_states(domain="camera")` and follow the camera's `snapshot_request`. For example, `get_state(entity_id="camera.water_camera_camera#snapshot")` returns the current image as an MCP JPEG. Reading the plain entity ID returns metadata. Both snapshot paths use the configured camera allowlist.

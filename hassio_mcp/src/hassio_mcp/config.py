@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 @dataclass
 class Settings:
     camera_entities: tuple[str, ...] = ()
+    media_provider_origins: tuple[str, ...] = ()
+    media_base_url: str = ""
     external_services: list[dict] = field(default_factory=list, repr=False)
     ha_url: str = "http://homeassistant.local:8123"
     ha_token: str = field(default="", repr=False)
@@ -53,6 +55,10 @@ class Settings:
         env = os.environ
         return cls(
             camera_entities=tuple(json.loads(env.get("HA_CAMERA_ENTITIES", "[]"))),
+            media_provider_origins=tuple(
+                json.loads(env.get("HA_MEDIA_PROVIDER_ORIGINS", "[]"))
+            ),
+            media_base_url=env.get("HA_MEDIA_BASE_URL", ""),
             external_services=json.loads(env.get("EXTERNAL_SERVICES", "[]")),
             api_writes_enabled=env.get("ALLOW_HA_API_WRITES", "false").lower()
             == "true",

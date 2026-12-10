@@ -126,6 +126,7 @@ def build_server(settings=None, ha=None):
             try:
                 yield context
             finally:
+                transfers.media.close()
                 await streams.shutdown()
 
     mcp = FastMCP(
@@ -214,6 +215,26 @@ def build_server(settings=None, ha=None):
     async def camera_stream_close(stream_id: str) -> dict:
         """Close the selected MCP camera stream and release its HA connection."""
         return await streams.close(stream_id)
+
+    @mcp.tool(annotations=READ)
+    async def media_browse(item: str = "", offset: int = 0, limit: int = 100) -> dict:
+        """Browse Home Assistant's Media Browser, including My media and integration libraries. Start without an item, then pass an expandable item's handle. Follow next_offset."""
+        return await transfers.media.browse(item, offset, limit)
+
+    @mcp.tool(annotations=READ)
+    async def media_download(item: str):
+        """Download the original bytes of a selected Media Browser file up to 256 MiB. Up to 2 MiB returns inline image, audio or binary content. Larger files return a download_id for media_read_chunk. All results include SHA-256."""
+        return await transfers.media.download(item)
+
+    @mcp.tool(annotations=READ)
+    async def media_read_chunk(download_id: str, offset: int = 0, length: int = 262144):
+        """Read exact bytes from a media_download snapshot. Append decoded blob bytes by offset and follow next_offset until null. Retry any offset while the snapshot is available."""
+        return transfers.media.chunk(download_id, offset, length)
+
+    @mcp.tool(annotations=PROPOSE)
+    def ha_propose_media_download(item: str, filename: str) -> dict:
+        """Review saving a selected Media Browser file up to 256 MiB into the private transfer outbox. Show the source and destination and wait for human approval before ha_apply_download."""
+        return transfers.propose_media_download(item, filename)
 
     @mcp.tool(annotations=PROPOSE)
     def ha_propose_download(
@@ -1262,6 +1283,8 @@ def build_server(settings=None, ha=None):
 
 def main():
     logging.basicConfig(level=logging.WARNING)
+    # HTTPX request summaries include signed media URLs.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     # Stdio is reachable only by the parent tunnel process; no HTTP listener.
     build_server().run(transport="stdio")
 

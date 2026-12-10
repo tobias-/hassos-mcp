@@ -66,6 +66,7 @@ def main():
             "postgres_sslmode": "POSTGRES_SSLMODE",
             "postgres_tables": "POSTGRES_TABLES",
             "camera_entities": "HA_CAMERA_ENTITIES",
+            "media_provider_origins": "HA_MEDIA_PROVIDER_ORIGINS",
             "external_services": "EXTERNAL_SERVICES",
             "allow_zha_debug": "ALLOW_ZHA_DEBUG",
             "allow_postgres_writes": "ALLOW_POSTGRES_WRITES",
@@ -102,6 +103,9 @@ def main():
         os.environ["HA_CONFIG_DIR"] = "/homeassistant"
         if not os.environ.get("HA_TOKEN") and os.environ.get("SUPERVISOR_TOKEN"):
             os.environ["HA_TOKEN"] = os.environ["SUPERVISOR_TOKEN"]
+            os.environ["HA_MEDIA_BASE_URL"] = (
+                os.environ.get("HA_URL") or "http://homeassistant:8123"
+            )
             os.environ["HA_URL"] = "http://supervisor/core"
     if not os.environ.get("CONTROL_PLANE_API_KEY"):
         os.environ["CONTROL_PLANE_API_KEY"] = os.environ.get("OPENAI_API_KEY", "")

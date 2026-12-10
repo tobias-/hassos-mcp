@@ -204,3 +204,8 @@ configuration:
     description: "Optional restriction on camera snapshot and stream tools and direct HA camera proxy paths. Empty
       uses your HA identity's camera access. Frigate uses its separate profile allowlist. Default: [] Setup links:
       open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md"
+  media_provider_origins:
+    name: Media integration download origins
+    description: 'For a Media Browser integration that serves files on another host, add the exact HTTP or HTTPS
+      origin reported by the download tool. Include a non-default port. HA-served media works with the default empty
+      list. Example: ["https://media.example.org"] Setup links: open Web UI or the Documentation tab. https://www.home-assistant.io/integrations/media_source/'

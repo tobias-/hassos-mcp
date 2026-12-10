@@ -1,3 +1,7 @@
+# 0.33.0
+
+- Browse Home Assistant Media Browser sources and download original image, audio, video and other files, including media served by configured integration hosts. Large downloads support resumable chunk reads from a temporary snapshot or a human-approved copy to the private transfer outbox.
+
 # 0.32.1
 
 - Camera state and inventory results include a snapshot request that works with the original `get_state(entity_id)` tool signature. An explicit `#snapshot` request returns JPEG pixels using the same authenticated camera reader and limits as `camera_snapshot`. Current camera state results omit the access token and picture URL.

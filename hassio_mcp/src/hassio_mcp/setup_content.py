@@ -580,6 +580,22 @@ GROUPS[-1]["fields"].append(
     }
 )
 
+GROUPS[-1]["fields"].append(
+    {
+        "key": "media_provider_origins",
+        "name": "Media integration download origins",
+        "required": False,
+        "example": 'Example: ["https://media.example.org"]',
+        "help": "For a Media Browser integration that serves files on another host, add the exact HTTP or HTTPS origin reported by the download tool. Include a non-default port. HA-served media works with the default empty list.",
+        "links": [
+            (
+                "Home Assistant Media Source",
+                "https://www.home-assistant.io/integrations/media_source/",
+            )
+        ],
+    }
+)
+
 FINISH = [
     "Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.",
     "Open ChatGPT → Plugins → Add custom MCP server. Choose Connection: Tunnel and select the tunnel you created.",

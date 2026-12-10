@@ -400,6 +400,16 @@ Default: []
 
 [Camera setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/ha-api.md)
 
+### Media integration download origins
+
+Configuration field: `media_provider_origins`
+
+For a Media Browser integration that serves files on another host, add the exact HTTP or HTTPS origin reported by the download tool. Include a non-default port. HA-served media works with the default empty list.
+
+Example: ["https://media.example.org"]
+
+[Home Assistant Media Source](https://www.home-assistant.io/integrations/media_source/)
+
 ## Save and connect
 
 1. Enter the values in this add-on's Configuration tab, then Save and restart the add-on. This guide does not collect or display your credentials.
