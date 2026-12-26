@@ -2,12 +2,14 @@
 
 import json
 import os
+import re
 import signal
 import subprocess
 from contextlib import suppress
 from pathlib import Path
 from threading import Event
 
+from .config import validate_url
 from .setup_ui import start_setup_server
 
 
@@ -49,11 +51,39 @@ def run_haos(missing, *, ingress=True):
             signal.signal(signum, handler)
 
 
+def with_frigate_profile(options):
+    """Translate the optional HAOS fields into an existing read-only profile."""
+    url = options.get("frigate_url", "").strip()
+    cameras = options.get("frigate_cameras", [])
+    token = options.get("frigate_token", "").strip()
+    if not (url or cameras or token):
+        return options
+    if not url or not cameras or not isinstance(cameras, list):
+        raise ValueError("Set both Frigate URL and allowed camera names.")
+    validate_url(url)
+    if token and not url.lower().startswith("https://"):
+        raise ValueError("Use HTTPS with a Frigate token.")
+    if any(
+        not isinstance(c, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", c)
+        for c in cameras
+    ):
+        raise ValueError("Use Frigate camera names without paths or HA prefixes.")
+    profiles = json.loads(options.get("external_services", "[]"))
+    if not isinstance(profiles, list) or len(profiles) >= 50:
+        raise ValueError("Frigate requires a free slot in the external services list.")
+    if any(p.get("name") == "frigate" for p in profiles):
+        raise ValueError("The external service name 'frigate' is already in use.")
+    profile = {"kind": "frigate", "name": "frigate", "url": url, "cameras": cameras}
+    if token:
+        profile["token"] = token
+    return {**options, "external_services": json.dumps([*profiles, profile])}
+
+
 def main():
     os.umask(0o077)
     options_path = Path("/data/options.json")
     if options_path.exists():
-        options = json.loads(options_path.read_text())
+        options = with_frigate_profile(json.loads(options_path.read_text()))
         mapping = {
             "ha_url": "HA_URL",
             "postgres_host": "POSTGRES_HOST",

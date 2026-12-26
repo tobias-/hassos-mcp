@@ -48,7 +48,11 @@ The adapter uses SHA-256 authentication and AES-128 privacy; configure matching 
 
 ## Frigate history
 
-Add `{"name":"nvr","kind":"frigate","url":"https://frigate.example","token":"LOCAL_BEARER_TOKEN","cameras":["bicycle"]}`. Use camera names from Frigate configuration (not HA entity IDs). Obtain authentication from your authenticated Frigate/reverse-proxy setup; do not expose port 5000 publicly. A trusted local URL with no token may be used only where the server intentionally provides internal access. MCP does not extract HA integration credentials or automatically log in. [Frigate authentication](https://docs.frigate.video/configuration/authentication/).
+In HAOS **Configuration**, set **Frigate URL** and **Allowed Frigate cameras**. Add a **Frigate bearer token** only over HTTPS. Save and restart. Check `frigate_cameras(profile="frigate")`, then use `frigate_frame_at` with that profile, an allowed name and a timestamp including the time zone. Only retained recordings are available.
+
+Leave these fields empty to keep using JSON alone. Other profiles can coexist if the name `frigate` is free.
+
+For Compose or advanced JSON setup, add `{"name":"nvr","kind":"frigate","url":"https://frigate.example","token":"LOCAL_BEARER_TOKEN","cameras":["bicycle"]}`. Use camera names from Frigate configuration (not HA entity IDs). Obtain authentication from your authenticated Frigate/reverse-proxy setup; do not expose port 5000 publicly. A trusted local URL with no token may be used only where the server intentionally provides internal access. MCP does not extract HA integration credentials or automatically log in. [Frigate authentication](https://docs.frigate.video/configuration/authentication/).
 
 `frigate_history` reads recordings/events over up to 24 hours. `frigate_sample_frames` returns up to four equally spaced frames per request; `frigate_event_snapshot` returns an event's representative image after camera membership verification. Frames use the same normalization and size limits as camera snapshots. Source timestamps are explicitly identified, gaps are reported, and no recordings are started or exports created. Correlate with `state_history`/`history_series` or Prometheus using UTC timestamps. Missing retained imagery cannot be reconstructed; daylight and nighttime comparisons require comparable exposure and scene conditions. [Recording frame endpoint](https://docs.frigate.video/integrations/api/get-snapshot-from-recording-camera-name-recordings-frame-time-snapshot-format-get/).
 

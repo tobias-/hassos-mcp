@@ -358,6 +358,45 @@ GROUPS.append(
         "intro": "Connect dedicated read-only service accounts. URLs and credentials are configured here, never supplied by tools.",
         "fields": [
             {
+                "key": "frigate_url",
+                "name": "Frigate URL",
+                "required": False,
+                "example": "Example: https://frigate.example",
+                "help": "Enter the base URL reachable from this add-on. Leave blank when using only JSON profiles.",
+                "links": [
+                    (
+                        "Frigate setup",
+                        "https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history",
+                    )
+                ],
+            },
+            {
+                "key": "frigate_cameras",
+                "name": "Allowed Frigate cameras",
+                "required": False,
+                "example": "Example: driveway",
+                "help": "Enter one Frigate camera name per item. At least one is required with a URL.",
+                "links": [
+                    (
+                        "Frigate setup",
+                        "https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history",
+                    )
+                ],
+            },
+            {
+                "key": "frigate_token",
+                "name": "Frigate bearer token",
+                "required": False,
+                "example": "Default: empty",
+                "help": "Use a read-only token over HTTPS if required. Omit the Bearer prefix.",
+                "links": [
+                    (
+                        "Frigate setup",
+                        "https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history",
+                    )
+                ],
+            },
+            {
                 "key": "external_services",
                 "name": "External service profiles (private JSON)",
                 "required": False,
@@ -369,7 +408,7 @@ GROUPS.append(
                         "https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md",
                     )
                 ],
-            }
+            },
         ],
     }
 )
