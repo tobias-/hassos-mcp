@@ -1,3 +1,7 @@
+# 0.34.0
+
+- Configure read-only Frigate recording access in the add-on without editing JSON.
+
 # 0.33.0
 
 - Browse Home Assistant Media Browser sources and download original image, audio, video and other files, including media served by configured integration hosts. Large downloads support resumable chunk reads from a temporary snapshot or a human-approved copy to the private transfer outbox.

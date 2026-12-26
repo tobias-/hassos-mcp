@@ -248,6 +248,36 @@ Grant bucket Read access; this app does not need Write access.
 
 Connect dedicated read-only service accounts. URLs and credentials are configured here, never supplied by tools.
 
+### Frigate URL
+
+Configuration field: `frigate_url`
+
+Enter the base URL reachable from this add-on. Leave blank when using only JSON profiles.
+
+Example: https://frigate.example
+
+[Frigate setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history)
+
+### Allowed Frigate cameras
+
+Configuration field: `frigate_cameras`
+
+Enter one Frigate camera name per item. At least one is required with a URL.
+
+Example: driveway
+
+[Frigate setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history)
+
+### Frigate bearer token
+
+Configuration field: `frigate_token`
+
+Use a read-only token over HTTPS if required. Omit the Bearer prefix.
+
+Default: empty
+
+[Frigate setup](https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history)
+
 ### External service profiles (private JSON)
 
 Configuration field: `external_services`

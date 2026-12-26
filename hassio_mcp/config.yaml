@@ -1,5 +1,5 @@
 name: Home Assistant Private MCP
-version: "0.33.0"
+version: "0.34.0"
 slug: hassio_mcp
 url: https://github.com/tobias-/hassos-mcp
 description: Private ChatGPT access to states, history, traces and reviewed automation edits
@@ -23,6 +23,9 @@ options:
   camera_entities: []
   media_provider_origins: []
   external_services: "[]"
+  frigate_url: ""
+  frigate_cameras: []
+  frigate_token: ""
   tunnel_id: ""
   openai_api_key: ""
   ha_url: "http://homeassistant:8123"
@@ -63,6 +66,10 @@ schema:
   camera_entities:
     - str
   external_services: password
+  frigate_url: str
+  frigate_cameras:
+    - str
+  frigate_token: password
   tunnel_id: str
   openai_api_key: password
   ha_url: str

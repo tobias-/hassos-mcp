@@ -133,6 +133,18 @@ configuration:
       Token. Grant Read for your Home Assistant bucket, then copy the token here. Leave the v1 username and password
       blank. Grant bucket Read access; this app does not need Write access. Setup links: open Web UI or the Documentation
       tab. https://docs.influxdata.com/influxdb/v2/admin/tokens/create-token/'
+  frigate_url:
+    name: Frigate URL
+    description: 'Enter the base URL reachable from this add-on. Leave blank when using only JSON profiles. Example:
+      https://frigate.example Setup links: open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history'
+  frigate_cameras:
+    name: Allowed Frigate cameras
+    description: 'Enter one Frigate camera name per item. At least one is required with a URL. Example: driveway
+      Setup links: open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history'
+  frigate_token:
+    name: Frigate bearer token
+    description: 'Use a read-only token over HTTPS if required. Omit the Bearer prefix. Default: empty Setup links:
+      open Web UI or the Documentation tab. https://github.com/tobias-/hassos-mcp/blob/master/docs/integrations.md#frigate-history'
   external_services:
     name: External service profiles (private JSON)
     description: 'A JSON array of named profiles for UniFi, WLED, Prometheus, Frigate, SNMP and scoped configuration
